@@ -16,6 +16,8 @@
 //         30/11/2026 (v04: entre canción y canción pasa por NEGRO — fundido de salida, negro, fundido de
 //         entrada (tiempos en NEGRO, abajo) · GP.master.alSalir(fn): cada canción anota lo que hay que
 //         apagar al irse (relojes, cuadros, luces) y el master lo ejecuta al cambiar de canción)
+//         + VENTANA DE SALIDA: una segunda ventana sólo con la imagen (sin código ni paneles) para el
+//         proyector; el editor queda en tu pantalla · RESOLUCION de render fija (1920×1080)
 // ============================================================
 //
 // CÓMO SE USA
@@ -26,6 +28,7 @@
 //     Ctrl+Alt+→ / ←   siguiente / anterior
 //     Ctrl+Alt+0       negro (limpia y no carga nada)
 //     Ctrl+Alt+9       recargar la canción actual (la R es del grabador de GP_tools)
+//     Ctrl+Alt+8       abrir (o volver a conectar) la ventana de salida
 //   En Mac: Control + Option (no Cmd) + la misma tecla
 //
 //   Consola:
@@ -81,6 +84,15 @@ const CANCIONES = [
 ]
 const CANCION_INICIAL = 1   // 0 = arrancar en negro
 
+// resolución a la que dibuja Hydra (la ventana de salida la escala al proyector). null = la de la ventana
+const RESOLUCION = [1920, 1080]
+
+// ventana de salida para el proyector: sólo la imagen, sin código ni paneles
+//   true  = se abre sola al cargar el master (la 1ª vez Chrome la bloquea: ícono a la derecha de la
+//           barra de direcciones → "Permitir siempre ventanas emergentes de localhost" → Ctrl+Alt+8)
+//   Arrastrala al proyector y hacé DOBLE CLIC adentro: pantalla completa (Esc para salir)
+const SALIDA = true
+
 // paso por negro entre canciones (segundos). 0 en los tres = corte seco, como antes
 const NEGRO = {
   salida: 0.8,    // fundido de la canción que se va
@@ -123,6 +135,7 @@ await cargarGP('LIVE/arq/GP_midi.js')
 await cargarGP('LIVE/arq/GP_estados.js')
 if (CON_TOOLS) await cargarGP('LIVE/arq/GP_tools.js')
 await GP.midi.start()
+if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
 
 
 // ============================================================
@@ -138,6 +151,8 @@ await GP.midi.start()
     cargando: false,
     _arrancado: viejo ? viejo._arrancado : false,
     _alSalir: viejo && viejo._alSalir ? viejo._alSalir : [],   // lo que anotó la canción actual
+    _salida: viejo ? viejo._salida : null,                     // ventana de salida (proyector)
+    _stream: viejo ? viejo._stream : null, _streamDe: viejo ? viejo._streamDe : null,
   }
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
@@ -170,9 +185,50 @@ await GP.midi.start()
   const fundir = async (opacidad, seg) => {
     const c = lienzo(); if (!c) return
     if (!document.body.style.background) document.body.style.background = '#000'
-    c.style.transition = seg > 0 ? `opacity ${seg}s linear` : 'none'
-    c.style.opacity = String(opacidad)
+    for (const el of [c, videoSalida()]) {
+      if (!el) continue
+      el.style.transition = seg > 0 ? `opacity ${seg}s linear` : 'none'
+      el.style.opacity = String(opacidad)
+    }
     await esperar(seg)
+  }
+
+  // ---- ventana de salida (proyector): el lienzo de Hydra en vivo, sin nada encima ----
+  const videoSalida = () => {
+    const w = M._salida
+    try { return w && !w.closed ? w.document.getElementById('gp-salida-video') : null } catch (_) { return null }
+  }
+  M.abrirSalida = () => {
+    const c = lienzo()
+    if (!c) { console.warn('[GP master] no encontré el lienzo de Hydra'); return M }
+    const w = window.open('', 'gp-salida', 'width=960,height=540')
+    if (!w) {
+      avisar('Chrome bloqueó la ventana de salida: permití ventanas emergentes de localhost y Ctrl+Alt+8', 'error', true)
+      return M
+    }
+    const d = w.document
+    d.title = 'G&P · SALIDA'
+    d.body.style.cssText = 'margin:0;background:#000;overflow:hidden;cursor:none'
+    let v = d.getElementById('gp-salida-video')
+    if (!v) {
+      v = d.createElement('video')
+      v.id = 'gp-salida-video'
+      v.muted = true; v.autoplay = true; v.playsInline = true
+      v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000'
+      d.body.appendChild(v)
+      // doble clic = pantalla completa en el proyector (Esc para salir)
+      d.addEventListener('dblclick', () => {
+        if (d.fullscreenElement) d.exitFullscreen().catch(() => {})
+        else d.documentElement.requestFullscreen().catch(() => {})
+      })
+    }
+    if (!M._stream || M._streamDe !== c) { M._stream = c.captureStream(60); M._streamDe = c }
+    if (v.srcObject !== M._stream) v.srcObject = M._stream
+    v.play().catch(() => {})
+    v.style.opacity = c.style.opacity || '1'
+    M._salida = w
+    console.info('[GP master] ventana de salida conectada · arrastrala al proyector y doble clic = pantalla completa')
+    return M
   }
 
   // ---- lo que anotan las canciones para apagar al irse ----
@@ -291,6 +347,7 @@ await GP.midi.start()
     let accion = null
     const d = /^(Digit|Numpad)(\d)$/.exec(e.code)
     if (d && d[2] === '9') accion = M.recargar
+    else if (d && d[2] === '8') accion = M.abrirSalida
     else if (d) accion = () => M.ir(Number(d[2]))
     else if (e.code === 'ArrowRight') accion = M.siguiente
     else if (e.code === 'ArrowLeft') accion = M.anterior
@@ -301,7 +358,8 @@ await GP.midi.start()
   window.addEventListener('keydown', window._gpMasterTeclas, true)
 
   avisar(GP_LOCAL ? '● LOCAL · disco' : `● GitHub · ${GP_REF}`)
-  console.info(`[GP master] ${VERSION} listo · Ctrl+Alt+1..${CANCIONES.length} · Ctrl+Alt+→ ← · Ctrl+Alt+0 negro · Ctrl+Alt+9 recargar · GP.master.informe()`)
+  if (SALIDA) M.abrirSalida()
+  console.info(`[GP master] ${VERSION} listo · Ctrl+Alt+1..${CANCIONES.length} · Ctrl+Alt+→ ← · Ctrl+Alt+0 negro · Ctrl+Alt+9 recargar · Ctrl+Alt+8 salida · GP.master.informe()`)
 })()
 
 // primera vez: arranca en la canción inicial · al reevaluar el master: se queda donde estaba
