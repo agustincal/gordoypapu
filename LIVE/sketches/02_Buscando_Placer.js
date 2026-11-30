@@ -1,6 +1,15 @@
 // ============================================================
 // 02_Buscando_Placer.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 04/11/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v05.js
+// Copiado a LIVE el 30/11/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v07.js
+//   (la anterior de LIVE, la del 04/11, quedó en LIVE/sketches/trash/02_Buscando_Placer_v05.js)
+// Hecho el 26/11/2026 a partir de LIVE/sketches/02_Buscando_Placer.js (la validada del 04/11).
+// Usa los mismos scripts de LIVE/arq (el motor no cambia: todo lo nuevo está en este sketch).
+// 26/11/2026 (v06): N48 = disparo automático a tempo (recuadros como la fila 8, a AUTO.bpm) ·
+//                   N38 = la fila 6 además del eco dispara un recuadro nuevo del collage
+// 30/11/2026 (v07, sobre v06): fuente = VIDEOS (videos01, 20 clips) en vez de imágenes. Con el editor
+//                   de Hydra local los videos cargan rápido (antes, desde GitHub, era lento). El resto igual a v06.
+//                   + el reloj del N48 se anota en GP.master.alSalir: al pasar a otra canción se frena (master v04)
+//                   + los 61 videos de assets/videos01 (antes: los 20 de produccion/02_Buscando_Placer/assets/videos01)
 // Canción: 02_Buscando_Placer (Gordo y Papu) · Fase 3
 // Rol: sketch de la canción — sólo configuración, estados y ruteo.
 //      El motor de esta copia vive en produccion/02_Buscando_Placer/arq/GP_02_Buscando_Placer__visual.js (v3.4).
@@ -71,7 +80,7 @@ const V = GP.buscandoPlacer
 // ============================================================
 // IMÁGENES / VIDEOS
 // ============================================================
-const MODO_FUENTE = 'imagen'   // 'imagen' | 'video'
+const MODO_FUENTE = 'video'    // 'imagen' | 'video'
 
 // del mismo lugar que el código: 'main' = lo último · hash = ese commit
 const ASSETS = GP_SHA === 'main'
@@ -84,7 +93,9 @@ const IMAGENES_01 = ['01', '02', '03', '04', '05', '06'].map(n => `${ASSETS}sequ
 const IMAGENES_02 = Array.from({ length: 30 }, (_, i) => `${ASSETS}sequence02/${String(i + 1).padStart(2, '0')}.jpg`)
 
 const IMAGENES = IMAGENES_02   // ← poné IMAGENES_01 para volver a la secuencia anterior
-const VIDEOS = Array.from({ length: 20 }, (_, i) => `${ASSETS}videos01/Kim_chi_fied_rice_${String(i + 1).padStart(2, '0')}.mp4`)
+// los 61 videos de assets/videos01 (la carpeta general del repo, no la de produccion, que tiene 20)
+const VIDEOS_CARPETA = ASSETS.replace('produccion/02_Buscando_Placer/assets/', 'assets/videos01/')
+const VIDEOS = Array.from({ length: 61 }, (_, i) => `${VIDEOS_CARPETA}Kim_chi_fied_rice_${String(i + 1).padStart(2, '0')}.mp4`)
 
 V.medios({
   urls: MODO_FUENTE === 'video' ? VIDEOS : IMAGENES,
@@ -252,7 +263,9 @@ const ESTADOS = ESTADOS_PRUEBA   // ← poné ESTADOS_CANCION para volver a los 
 //            pads de la fila 6 a mano: lo mismo
 //   fila 5 → canal 9 (notas largas): cada nota gira el color de toda la imagen. Mute: botón 85
 //            pads de la fila 5 a mano: cada pad es un color
-//   fila 4 → libre
+//   fila 4 → pads (N48 auto)
+//   N48 (toggle) = disparo automático: un recuadro nuevo a tempo (AUTO.bpm, cada AUTO.cada negras), como la fila 8
+//   N38 (toggle) = la fila 6 además del eco dispara un recuadro nuevo del collage (canal 2 o pads a mano)
 //   Filas 8 y 7: cada nota de un canal activo = un recuadro nuevo. Cualquier pad a mano = un recuadro.
 //   Mientras la nota (o el pad) se sostiene, el recuadro se sigue abriendo; al soltar termina según el ritmo
 //   (y si estaba barriendo, cae en su lugar).
@@ -266,7 +279,7 @@ const ESTADOS = ESTADOS_PRUEBA   // ← poné ESTADOS_CANCION para volver a los 
 //   87 / 88 = estado anterior / siguiente (ensayo o emergencia)
 //   89 = grabador (GP_tools) · FMASTER = fundido a negro
 // ============================================================
-GP.midi.buttons({ N11: 'toggle', N13: 'toggle', N18: 4, N28: 4 })
+GP.midi.buttons({ N11: 'toggle', N13: 'toggle', N18: 4, N28: 4, N38: 'toggle', N48: 'toggle' })
 GP.midi.versiones({ F1: 3, F2: 3, F3: 2, F4: 3, F5: 3, F6: 3, F8: 3 })   // igual que V.CUANTAS del motor
 GP.midi.filas({
   8: { canal: 1, rango: [26, 61] },
@@ -286,12 +299,55 @@ GP.estados.init({
 })
 
 GP.midi.alDisparo(({ fila, columna, nota, on, origen }) => {
-  if (fila === 6) { V.eco(on, origen === 'akai' ? `pad${columna}` : `n${nota}`); return }   // canal 2 o pads de la fila 6: eco
+  if (fila === 6) {                                             // canal 2 o pads de la fila 6: eco
+    V.eco(on, origen === 'akai' ? `pad${columna}` : `n${nota}`)
+    // N38: además, un recuadro nuevo del collage (sigue a la nota como la fila 8)
+    const clave6 = origen === 'akai' ? `pad6.${columna}` : `f6.${nota}`
+    if (on && window.N38) V.disparar(clave6)
+    else if (!on) V.soltar(clave6)
+    return
+  }
   if (fila === 5) { if (on) V.color9(columna); return }         // canal 9 o pads de la fila 5
   // filas 8 y 7: recuadros. La clave identifica la nota (o el pad) para saber cuándo se suelta
   const clave = origen === 'akai' ? `pad${fila}.${columna}` : `f${fila}.${nota}`
   if (on) V.disparar(clave)
   else V.soltar(clave)
+})
+
+
+// ============================================================
+// N48 — DISPARO AUTOMÁTICO A TEMPO
+//   Prendido: un recuadro nuevo cada AUTO.cada negras a AUTO.bpm, como si tocaran la fila 8.
+//   Cada disparo se "sostiene" AUTO.sostiene del tiempo entre golpes y después se suelta.
+//   Anda aunque los canales estén muteados (es como tocar los pads a mano).
+//   Se cambia en vivo: AUTO.bpm = 120 + Ctrl+Enter (o AUTO.cada = 2 para cada blanca)
+// ============================================================
+const AUTO = window._bpAutoCfg = Object.assign(window._bpAutoCfg || {}, {
+  bpm: 109,        // tempo medido del bombo en el ensayo
+  cada: 1,         // 1 = cada negra · 2 = cada blanca · 0.5 = cada corchea · 4 = cada compás
+  sostiene: 0.5,   // fracción del tiempo entre golpes que dura la "nota"
+})
+if (window._bpAuto) clearTimeout(window._bpAuto)   // al reevaluar no se duplica el reloj
+{
+  let proximo = performance.now()
+  const tic = () => {
+    const ms = 60000 / Math.max(20, AUTO.bpm) * Math.max(0.125, AUTO.cada)
+    const ahora = performance.now()
+    if (ahora - proximo > ms) proximo = ahora          // si se colgó la pestaña, no recupera golpes
+    if (window.N48) {
+      V.disparar('auto')
+      setTimeout(() => V.soltar('auto'), ms * AUTO.sostiene)
+    }
+    proximo += ms
+    window._bpAuto = setTimeout(tic, Math.max(10, proximo - performance.now()))
+  }
+  window._bpAuto = setTimeout(tic, 0)
+}
+// al pasar a otra canción (master v04): se frena el reloj del N48 y se suelta el último recuadro automático
+// (sin master, o con un master viejo, esta línea no hace nada)
+GP.master?.alSalir?.(() => {
+  clearTimeout(window._bpAuto); window._bpAuto = null
+  try { V.soltar('auto') } catch (_) {}
 })
 
 
