@@ -1,10 +1,15 @@
 // ============================================================
 // GP_04_James__visual.js  ·  LIVE/arq/
+// Copiado a LIVE el 30/11/2026 desde produccion/04_James/arq/GP_04_James__visual_v05.js
+//   (el anterior de LIVE, v04_1-e, quedó en LIVE/sketches/trash/GP_04_James__visual_v03.js)
 // Canción: 04_James (Gordo y Papu) · Fase 3
 // Rol: motor visual — puertas de luz tocadas por la música. Rectángulos, blanco puro,
 //      pantalla completa. Variantes: partida, tótem, respira y strobo que invierte.
 // Lo carga el sketch (LIVE/sketches/04_James.js); el sketch llama GP.james.*
-// Actualizado: 05/11/2026 (LIVE v04_1-e:
+// Actualizado: 30/11/2026 (v05: A MANO SIEMPRE DISPARA — los pads tocados a mano (Akai / JP-Mini)
+//              abren puertas en cualquier estado, aunque esa voz no sea la del disparo del estado.
+//              El canal de los músicos sigue la regla del estado (C.disparo). V.nota(voz, nota, vel, on, aMano))
+//              05/11/2026 (LIVE v04_1-e:
 //              · VOLVER ATRÁS: el tiempo del motor (en negras) ya no vuelve para atrás. Antes, al
 //                volver al principio con el reproductor (que manda otra vez el Start del clock) o al
 //                pausar y seguir, las negras volvían a 0: las puertas que ya estaban quedaban "en el
@@ -71,7 +76,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'LIVE-v04_1-e'
+  const VERSION = 'LIVE-v05'
 
   if (GP.james && GP.james._version === VERSION) return
   GP.james = { _version: VERSION }
@@ -375,10 +380,11 @@
   V.juega = juega
 
   // ---- lo que entra ----
-  V.nota = (voz, nota, vel, on) => {
+  // aMano = true: tocado a mano en un pad (Akai / JP-Mini) → abre puerta siempre, en cualquier estado
+  V.nota = (voz, nota, vel, on, aMano = false) => {
     const clave = voz + ':' + nota
     if (!on) { soltarClave(clave); soltarClave(clave + ':x'); soltarClave(clave + ':c'); return }
-    if (juega(C.disparo, voz)) {
+    if (aMano || juega(C.disparo, voz)) {
       disparar(0, voz, nota, clave)
       if ((C.verGesto | 0) === 2) disparar(1, voz, nota, clave + ':x', true)   // cruzado: cruza también
     }

@@ -1,6 +1,11 @@
 // ============================================================
 // 04_James.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 04/11/2026 desde LIVE/sketches/04_James_v01.js
+// Copiado a LIVE el 30/11/2026 desde produccion/04_James/sketches/04_James_v05.js
+//   (el anterior de LIVE quedó en LIVE/sketches/trash/04_James_v03.js)
+// 30/11/2026 (v05): a mano siempre dispara — los pads de las filas 6, 7 y 8 (Akai / JP-Mini) abren puertas
+//                   en cualquier estado. Usa el motor produccion/04_James/arq/GP_04_James__visual_v05.js
+//                   + las acciones a mano pasan de la fila 5 a la FILA 4, como pads 'piano' (N41–N44):
+//                   independientes de las filas de disparo y de los canales. La fila 5 queda libre.
 // Canción: 04_James (Gordo y Papu) · Fase 3
 // Rol: sketch de la canción — sólo configuración, estados y ruteo.
 //      El motor vive en LIVE/arq/GP_04_James__visual.js · efecto 8 bits en LIVE/arq/GP_8bits.js
@@ -34,7 +39,7 @@ const cargarGP = async (ruta) => {
 await cargarGP('LIVE/arq/GP_midi.js')                                // Akai: faders, botones, filas, LEDs, FMASTER fundido
 await cargarGP('LIVE/arq/GP_tools.js')                               // SÓLO ENSAYO: grabador (89), panel, reproductor → en el show, borrá esta línea
 await cargarGP('LIVE/arq/GP_estados.js')                             // estados: cada nota del canal 16 pasa al siguiente
-await cargarGP('LIVE/arq/GP_04_James__visual.js')                    // motor de las puertas
+await cargarGP('LIVE/arq/GP_04_James__visual.js')                    // motor de las puertas (v05: a mano siempre dispara)
 await cargarGP('LIVE/arq/GP_8bits.js')                               // efecto 8 bits a la salida (F4)
 
 if (GP.tools) { GP.tools.init({ cancion: '04_James' }); GP.tools.panel() }
@@ -189,22 +194,32 @@ const ESTADOS = [
 //   fila 8 → canal 1, bajo (31–38). Tocás un pad = una nota de bajo (se sostiene mientras apretás). Mute: 82
 //   fila 7 → canal 10, batería (36 bombo · 38 caja). A mano: col 1-4 bombo · col 5-8 caja. Mute: 83
 //   fila 6 → canal 2, melodía (64–88). Tocás un pad = una nota de melodía. Mute: 84
-//   fila 5 → a mano: col 1 = golpe (pantalla entera) · col 2 = una puerta (sin nota)
-//            col 3 = los pedazos saltan (partida) · col 4 = strobo que invierte (mientras apretás)
-//            col 5-8 libres
+//   fila 5 → libre
+//   fila 4 → a mano (pads, no dependen de ningún canal):
+//            N41 = golpe (pantalla entera) · N42 = una puerta (sin nota)
+//            N43 = los pedazos saltan (partida, se ve con N12) · N44 = strobo que invierte (mientras apretás)
+//            N45–N48 libres
 //   F1 franjas · F2 estela · F3 duración · F4 píxeles (8 bits) · botones arriba de F1–F4 = versiones
 //   N11 = cada nota, su franja · N12 = partida (la puerta en pedazos) · N13 = tótem · N14 = respira
 //   86 / 87 = estado anterior / siguiente · 98 (Shift) = ocultar código y paneles
 //   89 = grabador (GP_tools) · FMASTER = fundido a negro
 // ============================================================
-GP.midi.buttons(['N11', 'N12', 'N13', 'N14'])
+GP.midi.buttons({
+  N11: 'toggle', N12: 'toggle', N13: 'toggle', N14: 'toggle',   // fila 1: porAltura · partida · tótem · respira (los usan los estados)
+  N41: 'piano', N42: 'piano', N43: 'piano', N44: 'piano',       // fila 4: a mano (golpe · puerta · salto · strobo)
+})
 GP.midi.versiones({ F1: 3, F2: 3, F3: 3, F4: 3 })
 GP.midi.filas({
   8: { canal: 1,  rango: [31, 38] },
   7: { canal: 10, pulso: 'vuelta' },
   6: { canal: 2,  rango: [64, 88] },
-  5: {},      // sólo a mano
 })
+
+// fila 4 — a mano: no pasan por las filas de disparo ni por los estados
+GP.midi.on('N41', ({ active }) => { if (active) V.mano('golpe') })
+GP.midi.on('N42', ({ active }) => { if (active) V.mano('gesto') })
+GP.midi.on('N43', ({ active }) => { if (active) V.mano('salto') })
+GP.midi.on('N44', ({ active }) => V.mano('strobo', active))   // mientras apretás
 
 // los estados van después de V.init, de los botones, las versiones y las filas
 GP.estados.init({
@@ -216,20 +231,14 @@ GP.estados.init({
 })
 
 GP.midi.alDisparo(({ fila, columna, nota, vel, on, origen }) => {
-  if (fila === 8) { V.nota('bajo', nota, vel, on); return }
-  if (fila === 6) { V.nota('melodia', nota, vel, on); return }
+  const aMano = origen === 'akai'                    // pad tocado a mano (Akai / JP-Mini): dispara en cualquier estado
+  if (fila === 8) { V.nota('bajo', nota, vel, on, aMano); return }
+  if (fila === 6) { V.nota('melodia', nota, vel, on, aMano); return }
   if (fila === 7) {
     if (!on) return
     const caja = origen === 'canal' ? (nota === 38 || nota === 40) : columna >= 4
-    V.nota(caja ? 'caja' : 'bombo', nota, vel, true)
+    V.nota(caja ? 'caja' : 'bombo', nota, vel, true, aMano)
     return
-  }
-  if (fila === 5) {
-    if (columna === 3) { V.mano('strobo', on); return }   // strobo: mientras apretás
-    if (!on) return
-    if (columna === 0) V.mano('golpe')
-    if (columna === 1) V.mano('gesto')
-    if (columna === 2) V.mano('salto')
   }
 })
 
