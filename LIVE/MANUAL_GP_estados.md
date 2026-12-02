@@ -1,7 +1,8 @@
 # Manual · GP_estados (Fase 3 · LIVE)
 
 Estados genéricos para todas las canciones. Vive en `LIVE/arq/GP_estados.js`.
-Actualizado: 2026-11-06 · GP_estados v1.6 (87 arriba = siguiente · 88 abajo = anterior) (`GP.estados.nombres`: el nombre de cada control, lo usa la caja "lo último que tocaste" de GP_midi)
+Actualizado: 2026-12-01 · GP_estados v1.7 (**partes**: la nota del canal 16 dice qué parte es · apagón al final). La v1.7 se está probando en `produccion/01_Fluorescente/arq/GP_estados.js` (Fluorescente v06); cuando se valide pasa a `LIVE/arq`. Las canciones con la lista de estados de antes siguen andando igual.
+Antes: 2026-11-06 · GP_estados v1.6 (87 arriba = siguiente · 88 abajo = anterior) (`GP.estados.nombres`: el nombre de cada control, lo usa la caja "lo último que tocaste" de GP_midi)
 
 ---
 
@@ -12,7 +13,10 @@ Un **estado** es una foto de la consola más los ajustes propios de la canción:
 - faders, toggles, versiones y mutes, como si los hubieras puesto a mano;
 - valores del visual que no tienen control físico (color, tiempos, probabilidades…).
 
-Cada nota que llega por el **canal 16** (el código convenido con los músicos) pasa al **estado siguiente**. Por defecto sirve el canal 16 de **cualquier aparato menos el Akai**, así funciona aunque cambie el cableado. El sketch nunca menciona el canal 16: lo maneja el módulo. El canal 16 no se muestra en el Akai; en el panel MIDI aparece marcado como `estados`.
+Por el **canal 16** llega el código convenido con los músicos. Hay dos maneras de usarlo:
+
+- **Partes (v1.7, la nueva):** la nota dice qué parte de la canción empieza — 60 inicio · 61 verso · 62 estribillo · 63 bajada rítmica · 64 outro · 65 fin. Ver la sección 4b.
+- **Lista (la de antes):** cada nota pasa al **estado siguiente**, sin importar cuál sea. Por defecto sirve el canal 16 de **cualquier aparato menos el Akai**, así funciona aunque cambie el cableado. El sketch nunca menciona el canal 16: lo maneja el módulo. El canal 16 no se muestra en el Akai; en el panel MIDI aparece marcado como `estados`.
 
 En vivo podés tocar cualquier control: **gana tu mano hasta el próximo estado**.
 
@@ -90,6 +94,67 @@ const ESTADOS = [
 
 ---
 
+## 4b. Partes (v1.7)
+
+Los músicos mandan por el canal 16 **qué parte empieza**:
+
+| Nota | Parte | Nombre en el código |
+|---|---|---|
+| 60 | inicio | `inicio` |
+| 61 | verso | `verso` |
+| 62 | estribillo | `estribillo` |
+| 63 | bajada rítmica | `bajada` |
+| 64 | outro | `outro` |
+| 65 | fin (apaga) | `fin` |
+
+```js
+const PARTES = {
+  inicio:     { pulso: 0.3 },                          // un objeto = un solo look
+  verso: [                                             // una lista = variantes por repetición
+    { pulso: 0.5 },                                    //   1.er verso
+    { como: 'verso', kaleid: 0.3 },                    //   2.º verso (y los siguientes)
+  ],
+  estribillo: [ { pulso: 0.8 }, { como: 'estribillo', colorama: 0.2 } ],
+  bajada:     { velocidad: 0, pulso: 1 },
+  outro:      { como: 'estribillo', fundido: 2 },
+  fin:        { como: 'inicio' },                      // el look mientras se apaga
+}
+const FIN = { tipo: 'strobo', destellos: 8, ms: 70 }  // cómo se apaga en el 65
+const ORDEN = ['inicio', 'verso', 'verso', 'estribillo', 'verso', 'estribillo', 'outro', 'fin']   // opcional
+
+GP.estados.init({ cancion, destino: V.C, controles: CONTROLES, partes: PARTES, fin: FIN, orden: ORDEN })
+```
+
+- **Variantes:** la 1.ª vez que llega el 61 usa el verso 1, la 2.ª el verso 2… Si llega más veces que variantes, repite la última. El 60 vuelve a contar desde cero.
+- **`como: 'verso'`** arranca de la 1.ª variante de esa parte; **`como: 'verso 2'`** de la 2.ª. Lo que no anota sale de la base, como siempre. `fundido` y `nombre` funcionan igual que en la lista.
+- **Se resincroniza sola:** si se pierde una nota, la siguiente cae igual en su parte (con la lista, perder una nota corría toda la canción).
+- Una parte que la canción no define (ej: llega el 63 y no hay `bajada`): avisa en la consola y no cambia nada.
+- Una nota del canal 16 que no es 60–65 se ignora.
+
+### El fin: apagón (nota 65)
+
+Al llegar el 65 entra la parte `fin` y **se apaga la imagen** según `FIN`:
+
+| `FIN` | Qué hace |
+|---|---|
+| `{ tipo: 'negro' }` | corte seco a negro |
+| `{ tipo: 'fundido', segundos: 2 }` | fundido a negro (default: 2 s) |
+| `{ tipo: 'strobo', destellos: 8, ms: 70 }` | strobo (destellos de `ms` cada uno) y apagón |
+
+- Es una capa propia: **no toca el FMASTER** (el fundido del Akai sigue andando aparte). Apaga también la ventana de salida del proyector.
+- **Vuelve la luz** con el 60 (otra vez inicio), con 88 (volver atrás), con `GP.estados.reiniciar()` o al cargar otra canción.
+- Reemplaza el paso por negro que hacía el master entre canciones.
+- Suspendido (modo diseño) el fin no apaga, así podés ver su look.
+- Consola: `GP.estados.apagar()` (prueba el apagón de la canción) · `.apagar({ tipo: 'negro' })` · `.luz()` · `.apagado`.
+
+### El orden (opcional)
+
+`orden` es la canción como la esperamos (sale del ensayo). Sirve para **87 / 88**: con orden, recorren la canción parte por parte (verso 1, verso 2, estribillo 1…); sin orden, recorren la lista de partes y variantes. Las notas del canal 16 siempre mandan: si los músicos cambian algo, se ubica en la próxima aparición de esa parte. El cartel muestra `4/9 · estribillo 1`.
+
+Consola: `GP.estados.parte('verso', 2)` va al verso 2 · `GP.estados.parte` (sin paréntesis) dice en qué parte estás.
+
+---
+
 ## 5. Ajustes a mano
 
 - `V.C.release = 2` + Ctrl+Enter: dura hasta el próximo estado que anote `release`. Si ningún estado anota `release`, queda.
@@ -162,6 +227,9 @@ En `GP.estados.config` (igual para todas las canciones; se cambia en `GP_estados
 |---|---|---|
 | `fuente` | `null` | aparato que manda los cambios (regex). `null` = cualquiera menos el Akai (incluye `korg_Ensayo`) |
 | `canal` | 16 | canal de estados |
+| `notasPartes` | 60…65 | nota → parte (modo partes) |
+| `fin` | fundido 2 s | apagón por defecto si la canción no dice `fin` |
+| `volverLuz` | 0.3 s | cuánto tarda en volver la luz después de un apagón |
 | `antirrebote` | 150 ms | dos notas más juntas cuentan como una |
 | `botonSiguiente` / `botonAnterior` | 87 / 88 | `null` = sin botón |
 | `avisoMs` | 500 | parpadeo de 87/88 al cambiar de estado |
