@@ -306,6 +306,7 @@ GP.midi.alDisparo(({ fila, columna, nota, vel, on }) => {
 // Sin clock (o con el DAW parado) no golpea.
 // ============================================================
 const RITMO = window._gpRitmoFluo || (window._gpRitmoFluo = { tick: -1, corriendo: false, ultimo: 0 })
+const COLUMNAS_DE_PIEZA = { bombo: [0, 1, 2], caja: [3, 4, 5], hat: [6, 7] }   // igual que a mano
 const golpeEn = (patron, negra) => typeof patron === 'string' && patron.length && patron[negra % patron.length] === 'x'
 window._gpMidiBus.escuchar('fluorescenteRitmo', (nombre, data) => {
   const st = data[0]
@@ -316,15 +317,20 @@ window._gpMidiBus.escuchar('fluorescenteRitmo', (nombre, data) => {
   RITMO.ultimo = performance.now()
   if (!RITMO.corriendo) return
   RITMO.tick++
-  if (GP.midi.muteado(5)) return   // fila 5 muteada (85 o un estado con muteBateria): el clock no golpea
+  // fila 5 muteada (85 o un estado con muteBateria): el clock no golpea, pero los LEDs siguen mostrando el ritmo
+  const callado = GP.midi.muteado(5)
+  const golpear = (pieza, f) => {
+    if (GP.midi.mostrar) GP.midi.mostrar(5, COLUMNAS_DE_PIEZA[pieza])
+    if (!callado) V.golpe(pieza, f)
+  }
   const t = RITMO.tick
   const fuerza = V.C.ritmoFuerza
   const hat = V.C.ritmoHat | 0
-  if (hat > 0 && t % Math.round(24 / hat) === 0) V.golpe('hat', fuerza * 0.7)
+  if (hat > 0 && t % Math.round(24 / hat) === 0) golpear('hat', fuerza * 0.7)
   if (t % 24 !== 0) return
   const negra = Math.floor(t / 24) % 4
-  if (golpeEn(V.C.ritmoBombo, negra)) V.golpe('bombo', fuerza)
-  if (golpeEn(V.C.ritmoCaja, negra)) V.golpe('caja', fuerza)
+  if (golpeEn(V.C.ritmoBombo, negra)) golpear('bombo', fuerza)
+  if (golpeEn(V.C.ritmoCaja, negra)) golpear('caja', fuerza)
 })
 // en el show, al pasar a otra canción el master deja de escuchar el clock de Fluorescente
 if (GP.master && GP.master.alSalir) GP.master.alSalir(() => window._gpMidiBus.escuchar('fluorescenteRitmo', null))

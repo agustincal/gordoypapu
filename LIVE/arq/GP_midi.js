@@ -5,7 +5,9 @@
 //      ÚNICO dueño de los LEDs del Akai
 // Reemplaza a GP_xx__midibase.js (v0.9). Misma API + LEDs centralizados.
 // No usa hydra-midi.
-// Actualizado: 2026-12-03 (v1.18: fila de CLOCK — GP.midi.filas({ 5: { clock: true } }): fila sin canal que se
+// Actualizado: 2026-12-03 (v1.19: GP.midi.mostrar(fila, columnas, ms) — la canción prende pads de una fila como si
+//              sonara una nota (ej. los golpes del clock en la fila 5): activa = se apagan · muteada = verde)
+//              2026-12-03 (v1.18: fila de CLOCK — GP.midi.filas({ 5: { clock: true } }): fila sin canal que se
 //              mutea como las demás (82-85 y los estados). LED: prendido mientras corre el clock · parpadea muteada.
 //              El mute sólo avisa (GP.midi.muteado): la canción decide qué calla; lo tocado a mano pasa siempre)
 //              2026-11-06 (v1.17: la caja del último toque sigue el orden nuevo de estados: 87 ⏭ siguiente · 88 ⏮ anterior)
@@ -71,7 +73,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.18'
+  const VERSION = 'v1.19'
 
   if (GP.midi && GP.midi._version === VERSION) return
 
@@ -1069,6 +1071,18 @@
   M.alDisparo = (fn) => { alDisparo = fn; return M }
   M.mute = (fila, valor) => { alternarMute(fila, valor); return M }
   M.muteado = fila => !!(filas[fila] && filas[fila].mute)
+  // v1.19: mostrar golpes que no vienen de un canal (ej. el clock): como una nota corta en esas columnas
+  M.mostrar = (fila, columnas, ms = 100) => {
+    const f = filas[fila]
+    if (!f || !f.cfg) return M
+    if (!f.visto) { f.visto = true; pintarMute(fila) }
+    for (const c of [].concat(columnas)) {
+      if (!(c >= 0 && c < 8)) continue
+      suenaHasta(fila, c, ms)
+      pintarPad(fila, c)
+    }
+    return M
+  }
   M.filaDelCanal = (nombre, canal0) => filaDelCanal(nombre, canal0)   // canal 0..15 → fila o null
   M.tiempos = tiempos
 
