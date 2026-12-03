@@ -153,12 +153,31 @@ const CONTROLES = {
 // ⚠ EJEMPLO para probar el sistema: hay que curarlos con la canción.
 // ============================================================
 const ESTADOS = [
-  /* 1 */ { nombre: 'intro',              pulso: 0.3 },
-  /* 2 */ { nombre: 'entra la batería',   pulso: 0.6, flash: 0.4, velocidad: 0.3 },
-  /* 3 */ { nombre: 'partido',            pulso: 0.6, delayMitad: true, kaleid: 0.3 },
-  /* 4 */ { nombre: 'giro',               rotarMitad: true, deformacion: 0.4, colorama: 0.2 },
-  /* 5 */ { nombre: 'final',              como: 3, fundido: 1 },
+  /* 1 · 23:40 · desde 2 · nuevo */
+  { nombre: 'BASE Tranqui', pixelado: 0.0, verKaleid: 1 },
+   /* 2 · 23:34 · desde inicio */
+  { nombre: 'nuevo', pixelado: 0 },
+  /* 3 · 23:53 · desde 2 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 1.00, verKaleid: 1, colorama: 0.52 },
+  /* 4 · 23:54 · desde 2 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, colorama: 0.18, deformacion: 0.99 },
+  /* 5 · 23:56 · desde 2 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, kaleid: 0.99, colorama: 0.28, deformacion: 0.99 },
+  /* 6 · 23:59 · desde 1 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 0 },
+  /* 7 · 00:10 · desde inicio */
+  { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
+  /* 8 · 00:20 · desde inicio */
+  { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, vozBajo: false, vozBateria: false },
+  /* 9 · 00:23 · desde inicio */
+  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  /* 10 · 00:36 · desde 9 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  /* 11 · 00:36 · desde 9 · nuevo */
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
 ]
+
+
 
 
 // ============================================================

@@ -8,7 +8,12 @@
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
 // COPIA DE TRABAJO en produccion/01_Fluorescente/arq — cuando se valide pasa a LIVE/arq
-// Actualizado: 2026-12-01 (v1.7: PARTES — la nota del canal 16 dice qué parte es:
+// Actualizado: 2026-12-03 (v1.8: NEGRO HASTA EMPEZAR — cada canción arranca en negro y se prende
+//              con la primera nota del canal de estados (o con 87). En lista y en partes. Volver al
+//              inicio (88, reiniciar, ▶ del ensayo desde el principio) la deja en negro otra vez.
+//              Con los estados suspendidos (Ctrl+Alt+E, para diseñar) se ve siempre.
+//              Por canción: GP.estados.init({ ..., negroHastaEmpezar: false }) lo apaga.)
+//              2026-12-01 (v1.7: PARTES — la nota del canal 16 dice qué parte es:
 //              60 inicio · 61 verso · 62 estribillo · 63 bajada rítmica · 64 outro · 65 fin.
 //              Cada canción define un look por parte (con variantes por repetición) y cómo
 //              se apaga al llegar el 65: corte a negro, fundido o strobo y apagón.
@@ -81,8 +86,15 @@
 //
 //   - La primera vez que llega el 61 es verso 1, la segunda verso 2, etc. El 60 vuelve a contar.
 //   - Una parte que la canción no define: se avisa en la consola y no cambia nada.
-//   - El apagón del 65 es una capa propia: no toca el FMASTER. Vuelve la luz con el 60,
-//     con 88 (volver atrás), con GP.estados.reiniciar() o al cargar otra canción.
+//   - El apagón del 65 es una capa propia: no toca el FMASTER. Vuelve la luz con el 60
+//     (o cualquier parte), con 88 (volver atrás) o al cargar otra canción.
+//
+// ---- NEGRO HASTA EMPEZAR (v1.8, en lista y en partes) ----
+//   La canción arranca en negro (la misma capa que el apagón: no toca el FMASTER) y se prende,
+//   con un fundido de `encender` segundos, con la primera nota del canal de estados o con 87.
+//   Volver al inicio (88 hasta el principio, GP.estados.reiniciar(), ▶ del ensayo desde 0) = negro.
+//   Con los estados suspendidos (Ctrl+Alt+E) se ve siempre, para poder diseñar.
+//   Por canción: GP.estados.init({ ..., negroHastaEmpezar: false }) arranca prendida como antes.
 //
 // Ensayo / emergencia: botón redondo 87 (arriba) = siguiente · 88 (abajo) = anterior
 // (LED prendido = hay a dónde ir · parpadean medio segundo en cada cambio ·
@@ -99,7 +111,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.7'
+  const VERSION = 'v1.8'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -120,6 +132,8 @@
     notasPartes: { 60: 'inicio', 61: 'verso', 62: 'estribillo', 63: 'bajada', 64: 'outro', 65: 'fin' },
     fin: { tipo: 'fundido', segundos: 2, destellos: 8, ms: 70 },   // apagón por defecto
     volverLuz: 0.3,              // segundos en volver la luz después de un apagón
+    negroHastaEmpezar: true,     // v1.8: la canción arranca en negro hasta la 1.ª nota de estados
+    encender: 0.3,               // v1.8: segundos del fundido al prender con la 1.ª nota
   }
 
   const RESERVADAS = new Set(['nombre', 'como', 'fundido'])
@@ -226,6 +240,16 @@
     clearInterval(luz.timer)
     luz.apagada = false
     opacidad(1, seg)
+  }
+
+  // v1.8: la luz según dónde estamos
+  //   inicio (0) → negro si la canción arranca en negro (salvo suspendido: se ve para diseñar)
+  //   fin (modo partes) → apagón del 65 · cualquier otro → luz (con fundido si venía de negro)
+  const luzSegun = (n, avisar = true) => {
+    if (!can) return
+    if (n === 0 && can.negro && !mem.suspendido) { if (!luz.apagada) apagar({ tipo: 'negro' }); return }
+    if (n > 0 && can.partes && can.info[n].parte === 'fin') { if (avisar && !mem.suspendido) apagar(can.fin); return }
+    prender(n === 0 ? 0 : cfg.encender)
   }
 
   // ============================================================
@@ -382,11 +406,7 @@
       }
     }
     tick()
-    // modo partes: el fin apaga · cualquier otra parte vuelve a prender (si había apagón)
-    if (can.partes) {
-      if (n > 0 && can.info[n].parte === 'fin') { if (avisar && !mem.suspendido) apagar(can.fin) }
-      else prender()
-    }
+    luzSegun(n, avisar)
     mostrar(origen, avisar && n !== anterior)
     if (avisar && can.alEntrar) {
       try { can.alEntrar(objetivo, n, anterior) } catch (err) { console.error('[GP estados] alEntrar:', err) }
@@ -601,7 +621,8 @@
     })
 
     const cancion = op.cancion ?? (GP.tools && GP.tools.config ? GP.tools.config.cancion : null)
-    can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null }
+    can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null,
+            negro: op.negroHastaEmpezar ?? cfg.negroHastaEmpezar }   // v1.8
     if (partes) {
       can.partes = partes
       can.info = info
@@ -632,7 +653,7 @@
       mem.cancion = cancion; mem.numero = 0; mem.sombra = 0; mem.suspendido = false
       mem.vueltas = {}; mem.pos = -1
       prender(0)                       // canción nueva: si la anterior terminó en apagón, vuelve la luz
-    }
+    }                                  // (v1.8: entrar() la vuelve a negro si arranca en negro)
     entrar(Math.min(mem.numero, lista.length - 1), { fundir: false, avisar: false, origen: 'init', conservar: mem.suspendido })
     return E
   }
@@ -672,7 +693,7 @@
   E.reiniciar = () => {
     mem.sombra = 0; mem.vueltas = {}; mem.pos = -1
     prender(0)
-    entrar(0, { fundir: false, origen: 'reiniciar' })
+    entrar(0, { fundir: false, origen: 'reiniciar' })   // v1.8: si arranca en negro, queda en negro
     return E
   }
   // apagón / luz a mano (prueba): GP.estados.apagar({ tipo: 'strobo' }) · GP.estados.luz()
@@ -688,6 +709,7 @@
   E.suspender = (v = !mem.suspendido) => {
     mem.suspendido = !!v
     if (mem.suspendido) mem.sombra = numero
+    luzSegun(numero, false)   // v1.8: suspendido se ve siempre · al reanudar en el inicio vuelve a negro
     if (can) mostrar(mem.suspendido ? 'suspendido: el canal de estados no mueve nada' : 'reanudado')
     if (!mem.suspendido && mem.sombra !== numero) console.info(`[GP estados] la canción va por el ${mem.sombra}: GP.estados.alcanzar() para ir`)
     return E
