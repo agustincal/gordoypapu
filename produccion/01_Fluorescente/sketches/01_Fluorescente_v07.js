@@ -62,12 +62,15 @@ V.init({
   // ---- cómo influyen las notas: igual que la v03 ----
   // voces: rango de alturas que va de grave (0) a agudo (1). Como la v03: 36–96
   // (las notas del ensayo, 25–35, quedan abajo: pocas franjas, estables)
-  rangoArpegio: [36, 96],
-  rangoBajo: [24, 60],
+  // FUNCIONES INVERTIDAS (03/12): el canal 1 (bajo, fila 8) maneja la voz 'arpegio' del motor (color, franjas,
+  // avance) y el canal 10 (arpegio, fila 7) la voz 'bajo' (deformación, colorama por altura, sentido).
+  // Por eso cada rango del motor va con las notas del instrumento que la maneja:
+  rangoArpegio: [24, 60],   // voz 'arpegio' del motor ← notas del BAJO (canal 1, fila 8)
+  rangoBajo: [36, 96],      // voz 'bajo' del motor ← notas del ARPEGIO (canal 10, fila 7)
   // batería: como la v03 (la 37 del ensayo no pulsa)
   bateria: { bombo: [35, 36], caja: [38, 40], hat: [42, 44, 46] },
   ritmoPorDuracion: false,  // movimiento parejo: no depende de la duración de las notas
-  frenoSilencio: false,     // no frena en silencio
+  frenoSilencio: true,      // en silencio (0.6 s sin notas) el movimiento frena y queda quieto
 
   // decaimientos (segundos)
 
@@ -113,12 +116,14 @@ V.init({
   fundidoBandas: 0.6,   // segundos para separarse / alinearse
   respiraVel: 0.5,      // N31: más alto = se alinean más seguido
 
-  // base rítmica desde el clock (la batería no llega por MIDI). Un compás de 4 negras:
-  //   'x' = golpe en esa negra · '.' = nada. Los estados los pueden cambiar (ej: la bajada).
-  ritmoBombo: 'x.x.',
-  ritmoCaja:  '.x.x',
-  ritmoHat:   2,         // golpes de hat por negra (0 = nada · 1 · 2 corcheas · 4 semicorcheas)
+  // base rítmica desde el clock (la batería no llega por MIDI). Cada carácter = una negra:
+  //   'x' = golpe · '.' = nada. El largo lo elegís: 4 = 1 compás · 16 = 4 compases (una frase) · 32 = 8.
+  //   Cuenta desde el Start del DAW. Los estados los pueden cambiar (ej: la bajada).
+  ritmoBombo: 'x...............',   // un golpe al empezar cada frase
+  ritmoCaja:  '........x.......',   // uno a mitad de frase
+  ritmoHat:   '....x.......x...',   // dos por frase · también acepta un número: golpes por negra (1 · 2 · 4)
   ritmoFuerza: 0.8,      // fuerza de cada golpe del clock (0 a 1)
+  fuerzaHat: 0.3,        // hat (fila 5 col 7-8 y el clock): cuánto agranda el pixelado (1 = como antes, muy fuerte)
 
   demo: false,       // true = notas falsas para probar sin MIDI
 })
@@ -237,8 +242,8 @@ const ORDEN = ['inicio', 'verso', 'verso', 'estribillo', 'verso', 'verso', 'estr
 
 // ============================================================
 // AKAI — mapa LIVE (canales de la banda, ensayo 01/12)
-//   fila 8 → canal 1, BAJO (principal). Tocás un pad = una nota de bajo (grave a la izquierda). Mute: botón 82
-//   fila 7 → canal 10, ARPEGIO. Tocás un pad = una nota de arpegio. Mute: botón 83
+//   fila 8 → canal 1, BAJO (principal): maneja el color, las franjas y su avance (lo que antes hacía el arpegio). Mute: 82
+//   fila 7 → canal 10, ARPEGIO: deformación (F4), colorama por altura (V3) y sentido (V8). Mute: 83
 //   fila 6 → canal 2, melodías: se ven en el Akai, todavía sin efecto. Mute: botón 84
 //   fila 5 → BATERÍA (no llega por MIDI): la base rítmica sale del clock (RITMO, abajo).
 //            A mano: col 1-3 bombo · col 4-6 caja · col 7-8 hat. Mute: botón 85 (calla el clock; a mano sigue)
@@ -271,12 +276,45 @@ GP.midi.versiones({ F1: 3, F2: 3, F3: 3, F4: 3, F5: 3, F6: 3, F7: 3, F8: 3 })   
 //   V5 flash: flash / strobo / a negro · V6 pulso: agranda / strobo / achica
 //   V7 avance: continuo / a saltos / bombo · V8 dirección: ida y vuelta / choque / vertical
 GP.midi.filas({
-  8: { canal: 1,  rango: V.C.rangoBajo },      // ⚠ revisar el rango cuando llegue el MIDI real del bajo
-  7: { canal: 10, rango: V.C.rangoArpegio },   // ⚠ ídem arpegio
+  8: { canal: 1,  rango: [24, 60] },   // bajo  ⚠ revisar el rango cuando llegue el MIDI real
+  7: { canal: 10, rango: [36, 96] },   // arpegio  ⚠ ídem
   6: { canal: 2,  rango: [48, 84] },
   5: { clock: true },                         // batería: el clock (abajo) + a mano · se mutea con 85 (GP_midi v1.18)
 })
-const VOZ_DE_FILA = { 8: 'bajo', 7: 'arpegio' }
+// manual en pantalla (2.º paso del Shift): el de la v07 (LIVE/manuales/01_Fluorescente.txt es el de la LIVE)
+GP.midi.manual(`01 · FLUORESCENTE  (v07)                            Akai
+
+FADERS (botón arriba del fader = versión)
+  F1 pixelado      textura · todo · tiras        (al medio normal, abajo bloques, arriba fino)
+  F2 kaleid        textura · mandala · gira
+  F3 colorama      fijo · altura (fila 7) · viaja (fila 7)
+  F4 deformación   ola · ondas · líquido          (cada nota de la fila 7 la empuja)
+  F5 flash caja    flash · strobo · a negro
+  F6 pulso bombo   agranda · strobo · achica
+  F7 avance        continuo · a saltos (fila 8) · empuje del bombo
+  F8 dirección     ida y vuelta (fila 7) · choque · vertical   (0 = quieto)
+
+PADS
+  N11 rotar 90°          N15 rotar la mitad derecha     N16 atrasar la mitad (200 ms)
+  N21 bandas que se desalinean   N26 atraso 500 ms
+  N31 bandas que respiran        N36 atraso 1 s
+
+DISPARO (a mano = lo mismo que el canal)
+  fila 8 · BAJO (ch 1)      LO PRINCIPAL: color de las franjas (cada nota) · altura = cuántas franjas
+                            · velocidad del avance · F7 V7 a saltos
+  fila 7 · ARPEGIO (ch 10)  se ve SÓLO con estos arriba:
+                            F4 deformación (cada nota empuja la onda; F4 en 0 = nada)
+                            F3 con V3 prendido/parpadeo (color sigue la altura / viaja)
+                            F8 con V8 apagado (cada nota da vuelta el sentido)
+  fila 6 · melodías (ch 2)  sin efecto todavía
+  fila 5 · BATERÍA (clock)  col 1-3 bombo · 4-6 caja · 7-8 hat (pixelado, suave)
+                            el clock golpea por frase (16 negras) desde el Start del DAW
+
+MUTES   82 bajo · 83 arpegio · 84 melodías · 85 batería del clock (a mano sigue)
+ESTADOS 87 siguiente (arriba) · 88 anterior (abajo) · negro hasta la 1.ª nota del ch 16
+OTROS   FMASTER fundido · SHIFT ocultar / manual · REC en pantalla (clic)`)
+
+const VOZ_DE_FILA = { 8: 'arpegio', 7: 'bajo' }   // funciones invertidas: el bajo (fila 8) maneja lo principal
 
 // los estados van después de V.init, de los botones y de las filas
 GP.estados.init({
@@ -294,14 +332,17 @@ const PIEZA_DE_COLUMNA = ['bombo', 'bombo', 'bombo', 'caja', 'caja', 'caja', 'ha
 GP.midi.alDisparo(({ fila, columna, nota, vel, on }) => {
   if (VOZ_DE_FILA[fila]) { V.nota(VOZ_DE_FILA[fila], nota, vel, on); return }
   // fila 5: batería a mano (siempre: el mute 85 sólo calla el clock)
-  if (fila === 5 && on) V.golpe(PIEZA_DE_COLUMNA[columna], vel / 127)
+  if (fila === 5 && on) {
+    const pieza = PIEZA_DE_COLUMNA[columna]
+    V.golpe(pieza, vel / 127 * (pieza === 'hat' ? V.C.fuerzaHat : 1))
+  }
   // fila 6 (melodías): todavía sin efecto
 })
 
 
 // ============================================================
 // RITMO — base rítmica desde el clock MIDI (24 pulsos por negra).
-// Cuenta los compases desde el Start del DAW (o del reproductor de ensayo).
+// Cuenta las negras desde el Start del DAW (o del reproductor de ensayo): un patrón de 16 = una frase de 4 compases.
 // El patrón vive en V.C (ritmoBombo / ritmoCaja / ritmoHat): lo cambian las partes.
 // Sin clock (o con el DAW parado) no golpea.
 // ============================================================
@@ -325,10 +366,12 @@ window._gpMidiBus.escuchar('fluorescenteRitmo', (nombre, data) => {
   }
   const t = RITMO.tick
   const fuerza = V.C.ritmoFuerza
-  const hat = V.C.ritmoHat | 0
-  if (hat > 0 && t % Math.round(24 / hat) === 0) golpear('hat', fuerza * 0.7)
+  const hatF = fuerza * 0.7 * V.C.fuerzaHat
+  const hatNum = typeof V.C.ritmoHat === 'number' ? V.C.ritmoHat | 0 : 0   // número = golpes por negra
+  if (hatNum > 0 && t % Math.round(24 / hatNum) === 0) golpear('hat', hatF)
   if (t % 24 !== 0) return
-  const negra = Math.floor(t / 24) % 4
+  const negra = Math.floor(t / 24)   // negras desde el Start: el patrón puede durar varios compases
+  if (golpeEn(V.C.ritmoHat, negra)) golpear('hat', hatF)
   if (golpeEn(V.C.ritmoBombo, negra)) golpear('bombo', fuerza)
   if (golpeEn(V.C.ritmoCaja, negra)) golpear('caja', fuerza)
 })
