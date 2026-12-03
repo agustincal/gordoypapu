@@ -9,12 +9,15 @@
 //              del canal 16 pasa al siguiente) con los 11 ESTADOS de LIVE, para curarlos · 'partes' = la forma
 //              nueva (la nota dice la parte). Cuando los estados estén resueltos se reparten en PARTES y se
 //              cambia MODO a 'partes'. Lo demás igual a v06.
+//              + SIN PADS DE VOZ (N12/N13/N14): cada voz se calla con el MUTE de su fila, y los estados
+//              anotan los mutes (muteBajo M8 · muteArpegio M7 · muteMelodias M6 · muteBateria M5).
+//              En los ESTADOS: vozBajo: false → muteBajo: true · vozBateria: false → muteBateria: true.
 //              01/12/2026 (v06, después del ensayo del 01/12): parte de la v05 de LIVE.
 //              · Canales nuevos de la banda: 1 bajo · 2 melodías · 9 texturas · 10 arpegios · 16 estados.
 //                Filas: 8 = canal 1 bajo (principal) · 7 = canal 10 arpegio · 6 = canal 2 melodías
 //                (se ve en el Akai, todavía sin efecto) · el canal 9 queda afuera por ahora
 //              · La batería no llega por MIDI: base rítmica a partir del clock (RITMO, abajo) y
-//                batería a mano en la fila 5 (col 1-3 bombo · 4-6 caja · 7-8 hat). N14 o el mute 85 la callan.
+//                batería a mano en la fila 5 (col 1-3 bombo · 4-6 caja · 7-8 hat). El mute 85 calla el clock.
 //                La fila 4 queda para los pads.
 //              · Estados por PARTES (nota del canal 16: 60 inicio · 61 verso · 62 estribillo ·
 //                63 bajada · 64 outro · 65 fin) y apagón al final (FIN).
@@ -65,10 +68,6 @@ V.init({
   bateria: { bombo: [35, 36], caja: [38, 40], hat: [42, 44, 46] },
   ritmoPorDuracion: false,  // movimiento parejo: no depende de la duración de las notas
   frenoSilencio: false,     // no frena en silencio
-  // voces activas (N12 / N13 / N14): apagada = esa voz no recibe notas
-  vozArpegio: true,
-  vozBajo: true,
-  vozBateria: true,
 
   // decaimientos (segundos)
 
@@ -147,15 +146,17 @@ const CONTROLES = {
   direccion:   'F8',
   verDireccion: 'V8',
   rotar90:       'N11',
-  vozArpegio:    'N12',
-  vozBajo:       'N13',
-  vozBateria:    'N14',
   rotarMitad:    'N15',
   delayMitad:    'N16',
   bandas:        'N21',
   delayMitad2:   'N26',
   bandasRespira: 'N31',
   delayMitad3:   'N36',
+  // mutes de cada canal (true = muteada: esa voz no recibe notas de la banda; a mano sigue)
+  muteBajo:      'M8',   // canal 1 · bajo
+  muteArpegio:   'M7',   // canal 10 · arpegio
+  muteMelodias:  'M6',   // canal 2 · melodías
+  muteBateria:   'M5',   // batería: calla la base del clock (a mano sigue)
 }
 
 
@@ -190,13 +191,13 @@ const ESTADOS = [
   /* 7 · 00:10 · desde inicio */
   { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
   /* 8 · 00:20 · desde inicio */
-  { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, vozBajo: false, vozBateria: false },
+  { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, muteBajo: true, muteBateria: true },
   /* 9 · 00:23 · desde inicio */
-  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 10 · 00:36 · desde 9 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 11 · 00:36 · desde 9 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
 ]
 
 
@@ -241,11 +242,12 @@ const ORDEN = ['inicio', 'verso', 'verso', 'estribillo', 'verso', 'verso', 'estr
 //   fila 6 → canal 2, melodías: se ven en el Akai, todavía sin efecto. Mute: botón 84
 //   fila 5 → BATERÍA (no llega por MIDI): la base rítmica sale del clock (RITMO, abajo).
 //            A mano: col 1-3 bombo · col 4-6 caja · col 7-8 hat. Mute: botón 85 (calla el clock; a mano sigue)
-//   N14 apagado = sin batería (clock y a mano). El canal 9 (texturas) queda afuera por ahora.
+//   El canal 9 (texturas) queda afuera por ahora.
+//   Los mutes 82–85 los manejan también los estados (muteBajo / muteArpegio / muteMelodias / muteBateria).
 //   Mutear una fila congela esa voz: deja de recibir notas pero no se apaga de golpe.
 //   Fila 1 (como la v03):
-//     N11 = rotar todo 90° · N12 / N13 / N14 = voz arpegio / bajo / batería (prendido = recibe notas;
-//     apagado = esa voz no recibe) · N15 = rotar la mitad derecha · N16 = atrasar la mitad derecha (200 ms)
+//     N11 = rotar todo 90° · N12 / N13 / N14 libres (las voces se callan con el mute de su fila)
+//     N15 = rotar la mitad derecha · N16 = atrasar la mitad derecha (200 ms)
 //   Debajo de su pariente:
 //     N21 / N31 (bajo N11) = bandas que se desalinean (al apagar se alinean) / bandas que respiran
 //     N26 / N36 (bajo N16) = atrasar la mitad derecha más: 500 ms / 1 s (si hay varios, manda el más largo)
@@ -262,7 +264,7 @@ const ORDEN = ['inicio', 'verso', 'verso', 'estribillo', 'verso', 'verso', 'estr
 //   89 = grabador (GP_tools) · FMASTER = fundido a negro
 // ============================================================
 GP.midi.buttons({
-  N11: 'toggle', N12: 'toggle', N13: 'toggle', N14: 'toggle', N15: 'toggle', N16: 'toggle',
+  N11: 'toggle', N15: 'toggle', N16: 'toggle',
   N21: 'toggle', N26: 'toggle', N31: 'toggle', N36: 'toggle',
 })
 GP.midi.versiones({ F1: 3, F2: 3, F3: 3, F4: 3, F5: 3, F6: 3, F7: 3, F8: 3 })   // V1 pixelado: textura / todo / tiras · V2 kaleid: textura / mandala / gira · V3 colorama: fijo / altura / viaja · V4 deformación: ola / ondas / líquido
@@ -272,7 +274,7 @@ GP.midi.filas({
   8: { canal: 1,  rango: V.C.rangoBajo },      // ⚠ revisar el rango cuando llegue el MIDI real del bajo
   7: { canal: 10, rango: V.C.rangoArpegio },   // ⚠ ídem arpegio
   6: { canal: 2,  rango: [48, 84] },
-  5: {},                                       // batería: sin canal, sólo a mano (+ el clock, abajo)
+  5: { clock: true },                         // batería: el clock (abajo) + a mano · se mutea con 85 (GP_midi v1.18)
 })
 const VOZ_DE_FILA = { 8: 'bajo', 7: 'arpegio' }
 
@@ -286,16 +288,13 @@ GP.estados.init({
     : { estados: ESTADOS }),                        // forma vieja: cada nota pasa al siguiente
 })
 
-// voces activas (N12 / N13): como la v03, una voz apagada no recibe notas
-const VOZ_ACTIVA = { 8: 'vozBajo', 7: 'vozArpegio' }
 
 const PIEZA_DE_COLUMNA = ['bombo', 'bombo', 'bombo', 'caja', 'caja', 'caja', 'hat', 'hat']
 
 GP.midi.alDisparo(({ fila, columna, nota, vel, on }) => {
-  if (VOZ_ACTIVA[fila] && !V.C[VOZ_ACTIVA[fila]] && on) return
   if (VOZ_DE_FILA[fila]) { V.nota(VOZ_DE_FILA[fila], nota, vel, on); return }
-  // fila 5: batería a mano (N14 apagado la calla)
-  if (fila === 5 && on && V.C.vozBateria) V.golpe(PIEZA_DE_COLUMNA[columna], vel / 127)
+  // fila 5: batería a mano (siempre: el mute 85 sólo calla el clock)
+  if (fila === 5 && on) V.golpe(PIEZA_DE_COLUMNA[columna], vel / 127)
   // fila 6 (melodías): todavía sin efecto
 })
 
@@ -317,7 +316,7 @@ window._gpMidiBus.escuchar('fluorescenteRitmo', (nombre, data) => {
   RITMO.ultimo = performance.now()
   if (!RITMO.corriendo) return
   RITMO.tick++
-  if (!V.C.vozBateria || GP.midi.muteado(5)) return   // N14 apagado o fila 5 muteada: el clock no golpea
+  if (GP.midi.muteado(5)) return   // fila 5 muteada (85 o un estado con muteBateria): el clock no golpea
   const t = RITMO.tick
   const fuerza = V.C.ritmoFuerza
   const hat = V.C.ritmoHat | 0
@@ -339,7 +338,7 @@ update = (dt) => {
   // al mutear una fila, lo que estaba sonando del Korg ya no recibe su note-off:
   // se suelta una vez acá para que no quede "sostenido" (lo que toques a mano después sigue normal)
   for (const [fila, voz] of Object.entries(VOZ_DE_FILA)) {
-    const muteada = GP.midi.muteado(Number(fila)) || !V.C[VOZ_ACTIVA[fila]]   // fila muteada o voz apagada (N12/N13)
+    const muteada = GP.midi.muteado(Number(fila))   // fila muteada (a mano o por un estado)
     if (muteada && !muteAntes[fila]) V.soltar(voz)
     muteAntes[fila] = muteada
   }

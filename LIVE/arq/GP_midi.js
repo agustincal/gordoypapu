@@ -5,7 +5,10 @@
 //      ÚNICO dueño de los LEDs del Akai
 // Reemplaza a GP_xx__midibase.js (v0.9). Misma API + LEDs centralizados.
 // No usa hydra-midi.
-// Actualizado: 2026-11-06 (v1.17: la caja del último toque sigue el orden nuevo de estados: 87 ⏭ siguiente · 88 ⏮ anterior)
+// Actualizado: 2026-12-03 (v1.18: fila de CLOCK — GP.midi.filas({ 5: { clock: true } }): fila sin canal que se
+//              mutea como las demás (82-85 y los estados). LED: prendido mientras corre el clock · parpadea muteada.
+//              El mute sólo avisa (GP.midi.muteado): la canción decide qué calla; lo tocado a mano pasa siempre)
+//              2026-11-06 (v1.17: la caja del último toque sigue el orden nuevo de estados: 87 ⏭ siguiente · 88 ⏮ anterior)
 //              2026-11-05 (v1.16: el grabador sale de las consolas (REC va en pantalla, GP_tools v1.17):
 //              el 89 del Akai y el ▶ 94 de la SMC quedan libres)
 //              2026-11-04 (v1.15: Shift en 4 pasos — 1 código · 2 + manual de la canción en el centro ·
@@ -68,7 +71,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.17'
+  const VERSION = 'v1.18'
 
   if (GP.midi && GP.midi._version === VERSION) return
 
@@ -316,6 +319,8 @@
     pads: Array.from({ length: 8 }, () => ({ mano: false, korg: new Map(), hasta: 0, timer: null })),
     vuelta: { pos: -1, donde: new Map() } })   // modo 'vuelta': pad actual y en qué pad suena cada nota
 
+  // ¿la fila se puede mutear? las de canal y las de clock (v1.18)
+  const conMute = (f) => !!(f && f.cfg && (f.cfg.canal != null || f.cfg.clock))
   const pintarPad = (fila, col) => {
     const f = filas[fila]
     const nota = notaDe(fila, col)
@@ -332,7 +337,7 @@
   const pintarMute = (fila) => {
     const f = filas[fila]
     const n = botonMute(fila)
-    if (!f || !f.cfg || f.cfg.canal == null) { fijar(capaBoton, n, null); return }   // sin canal: apagado
+    if (!conMute(f)) { fijar(capaBoton, n, null); return }   // sin canal ni clock: apagado
     fijar(capaBoton, n, f.mute ? LED_MUTE.muteado : f.visto ? LED_MUTE.recibe : LED_MUTE.nada)
   }
 
@@ -426,11 +431,11 @@
 
   const alternarMute = (fila, valor) => {
     const f = filas[fila]
-    if (!f || !f.cfg || f.cfg.canal == null) return   // fila sin canal: no se mutea
+    if (!conMute(f)) return   // fila sin canal ni clock: no se mutea
     f.mute = valor == null ? !f.mute : !!valor
     pintarMute(fila)
     pintarFila(fila)   // la fila entera cambia: activa = verde · muteada = apagada
-    console.info(`[GP MIDI] fila ${fila} (canal ${f.cfg.canal}) ${f.mute ? 'MUTEADA' : 'activa'}`)
+    console.info(`[GP MIDI] fila ${fila} (${f.cfg.clock ? 'clock' : 'canal ' + f.cfg.canal}) ${f.mute ? 'MUTEADA' : 'activa'}`)
   }
 
   // ============================================================
@@ -554,6 +559,14 @@
     const esOff = tipo === 0x80 || (tipo === 0x90 && d2 === 0)
     let muteado = false
 
+    // clock (v1.18): las filas de clock quedan "recibiendo" (LED prendido) apenas corre
+    if (st === 0xf8 || st === 0xfa || st === 0xfb) {
+      for (const fila of FILAS_DISPARO) {
+        const f = filas[fila]
+        if (f && f.cfg && f.cfg.clock && !f.visto) { f.visto = true; pintarMute(fila) }
+      }
+    }
+
     if (st < 0xf0 && cfg.akai.test(nombre) && canal === cfg.canal) {
       ultimo.desde = origenDe(nombre)   // de qué consola vino (para la caja del último toque)
       // fader
@@ -579,7 +592,7 @@
           const fm = 90 - d1
           alternarMute(fm)
           const f = filas[fm]
-          if (f && f.cfg && f.cfg.canal != null) anotar(origenDe(nombre), 'mute' + fm, `${nombreControl('M' + fm, `mute fila ${fm}`)} → ${f.mute ? 'muteada' : 'recibe'}`)
+          if (conMute(f)) anotar(origenDe(nombre), 'mute' + fm, `${nombreControl('M' + fm, `mute fila ${fm}`)} → ${f.mute ? 'muteada' : 'recibe'}`)
         }
         // botón de versión arriba de cada fader (64..71)
         else if (esOn && d1 >= 64 && d1 <= 71) {
@@ -1043,7 +1056,7 @@
       f.cfg = c ? { puerto: null, ...c } : null
       if (f.cfg && f.cfg.puerto && !(f.cfg.puerto instanceof RegExp)) f.cfg.puerto = new RegExp(String(f.cfg.puerto), 'i')
       if (f.cfg && f.cfg.canal === canalEstados) console.warn(`[GP MIDI] fila ${fila}: el canal ${canalEstados} es el de los estados, no hace falta mostrarlo`)
-      const mismoOrigen = antes && f.cfg && antes.canal === f.cfg.canal && String(antes.puerto) === String(f.cfg.puerto)
+      const mismoOrigen = antes && f.cfg && antes.canal === f.cfg.canal && !!antes.clock === !!f.cfg.clock && String(antes.puerto) === String(f.cfg.puerto)
       if (!mismoOrigen) { f.mute = false; f.visto = false }
       for (const p of f.pads) { p.mano = false; p.korg.clear() }
       f.vuelta = { pos: -1, donde: new Map() }
