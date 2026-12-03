@@ -7,7 +7,18 @@
 // Depende de: GP_midi (faders, toggles, versiones, mutes, LEDs).
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
-// Actualizado: 2026-11-06 (v1.6: botones al derecho — 87 (arriba) = siguiente · 88 (abajo) = anterior)
+// Actualizado: 2026-12-03 (v1.8: NEGRO HASTA EMPEZAR — cada canción arranca en negro y se prende
+//              con la primera nota del canal de estados (o con 87). En lista y en partes. Volver al
+//              inicio (88, reiniciar, ▶ del ensayo desde el principio) la deja en negro otra vez.
+//              Con los estados suspendidos (Ctrl+Alt+E, para diseñar) se ve siempre.
+//              Por canción: GP.estados.init({ ..., negroHastaEmpezar: false }) lo apaga.)
+//              2026-12-01 (v1.7: PARTES — la nota del canal 16 dice qué parte es:
+//              60 inicio · 61 verso · 62 estribillo · 63 bajada rítmica · 64 outro · 65 fin.
+//              Cada canción define un look por parte (con variantes por repetición) y cómo
+//              se apaga al llegar el 65: corte a negro, fundido o strobo y apagón.
+//              Se resincroniza sola: si se pierde una nota, la siguiente cae en su parte.
+//              Las canciones con la lista vieja (estados: [...]) siguen andando igual.)
+//              2026-11-06 (v1.6: botones al derecho — 87 (arriba) = siguiente · 88 (abajo) = anterior)
 //              2026-11-04 (v1.5: GP.estados.nombres — nombre de cada control, para la caja de 'lo último que tocaste')
 //              2026-10-25 (v1.4: pads con varios estados — N13: 0..3 · respeta el modo de cada pad de GP_midi)
 //              2026-10-23 (v1.3: faders más directos — suavizado 0.1 → 0.04 s, mezclaToque 0.25 → 0.12 s)
@@ -51,6 +62,39 @@
 //     actual con los números nuevos (para curar sin perder el lugar).
 //     GP.estados.reiniciar() vuelve al inicio (ej: antes de dar ▶ a un ensayo).
 //
+// ---- MODO PARTES (v1.7): la nota del canal 16 dice qué parte es ----
+//   60 inicio · 61 verso · 62 estribillo · 63 bajada · 64 outro · 65 fin
+//
+//   GP.estados.init({
+//     cancion, destino, controles,
+//     partes: {
+//       inicio:     { pulso: 0.3 },                         // un objeto = un solo look
+//       verso:      [ { pulso: 0.5 }, { como: 'verso', kaleid: 0.3 } ],   // lista = variantes:
+//       estribillo: [ { pulso: 0.8, flash: 0.5 } ],          //   1.ª vez la 1, 2.ª la 2… (después repite la última)
+//       bajada:     { velocidad: 0, pulso: 1 },
+//       outro:      { como: 'estribillo', fundido: 2 },     // como: 'parte' (1.ª variante) o 'parte 2'
+//       fin:        { },                                    // look del final, antes de apagar
+//     },
+//     fin: { tipo: 'fundido', segundos: 2 },   // cómo se apaga en el 65:
+//                                              //   'negro'   corte seco
+//                                              //   'fundido' a negro en `segundos`
+//                                              //   'strobo'  `destellos` destellos cada `ms`, y apagón
+//     orden: ['inicio', 'verso', 'verso', 'estribillo', ...],   // opcional: la canción esperada
+//                                              //   (87/88 la recorren; sin orden recorren las partes)
+//   })
+//
+//   - La primera vez que llega el 61 es verso 1, la segunda verso 2, etc. El 60 vuelve a contar.
+//   - Una parte que la canción no define: se avisa en la consola y no cambia nada.
+//   - El apagón del 65 es una capa propia: no toca el FMASTER. Vuelve la luz con el 60
+//     (o cualquier parte), con 88 (volver atrás) o al cargar otra canción.
+//
+// ---- NEGRO HASTA EMPEZAR (v1.8, en lista y en partes) ----
+//   La canción arranca en negro (la misma capa que el apagón: no toca el FMASTER) y se prende,
+//   con un fundido de `encender` segundos, con la primera nota del canal de estados o con 87.
+//   Volver al inicio (88 hasta el principio, GP.estados.reiniciar(), ▶ del ensayo desde 0) = negro.
+//   Con los estados suspendidos (Ctrl+Alt+E) se ve siempre, para poder diseñar.
+//   Por canción: GP.estados.init({ ..., negroHastaEmpezar: false }) arranca prendida como antes.
+//
 // Ensayo / emergencia: botón redondo 87 (arriba) = siguiente · 88 (abajo) = anterior
 // (LED prendido = hay a dónde ir · parpadean medio segundo en cada cambio ·
 //  parpadean siempre = estados suspendidos).
@@ -66,7 +110,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.6'
+  const VERSION = 'v1.8'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -83,15 +127,24 @@
     umbralToque: 3,              // cuánto hay que mover un fader (de 0 a 127) para tomar el control
     mezclaToque: 0.12,           // segundos que tarda en pasar del valor del estado al del fader
     suavizado: 0.04,             // segundos de suavizado del fader físico
+    // modo partes (v1.7): nota del canal de estados → parte
+    notasPartes: { 60: 'inicio', 61: 'verso', 62: 'estribillo', 63: 'bajada', 64: 'outro', 65: 'fin' },
+    fin: { tipo: 'fundido', segundos: 2, destellos: 8, ms: 70 },   // apagón por defecto
+    volverLuz: 0.3,              // segundos en volver la luz después de un apagón
+    negroHastaEmpezar: true,     // v1.8: la canción arranca en negro hasta la 1.ª nota de estados
+    encender: 0.3,               // v1.8: segundos del fundido al prender con la 1.ª nota
   }
 
   const RESERVADAS = new Set(['nombre', 'como', 'fundido'])
+  const PARTES = ['inicio', 'verso', 'estribillo', 'bajada', 'outro', 'fin']
   const BASE_POR_TIPO = { fader: 0, toggle: false, version: 0, mute: false }
 
   // se conserva al reevaluar: en qué estado estamos
   const mem = window._gpEstadosMem || (window._gpEstadosMem = { cancion: null, numero: 0 })
   if (mem.suspendido == null) mem.suspendido = false   // modo diseño
   if (mem.sombra == null) mem.sombra = mem.numero      // en qué estado va la canción (aunque esté suspendido)
+  if (!mem.vueltas) mem.vueltas = {}                    // modo partes: cuántas veces llegó cada parte
+  if (mem.pos == null) mem.pos = -1                     // modo partes con orden: posición en el orden
   const esFuente = nombre => cfg.fuente ? cfg.fuente.test(nombre) : !cfg.akai.test(nombre)
 
   // ============================================================
@@ -141,6 +194,61 @@
     if (c.tipo === 'toggle') M.setButton(c.ref, v)   // GP_midi lo ajusta al modo del pad
     else if (c.tipo === 'version') M.fijarVersion(c.ref, v | 0)
     else if (c.tipo === 'mute' && M.muteado(c.fila) !== !!v) M.mute(c.fila, !!v)
+  }
+
+  // ============================================================
+  // Luz (v1.7): el apagón del fin. Funde el lienzo de Hydra y la ventana de
+  // salida (proyector), igual que el master. No toca el FMASTER ni la cadena de Hydra.
+  // ============================================================
+  const luz = window._gpLuz || (window._gpLuz = { apagada: false, timer: null })
+  const lienzo = () => document.getElementById('hydra-canvas') ||
+    [...document.querySelectorAll('canvas')].sort((x, y) => y.width * y.height - x.width * x.height)[0]
+  const videoSalida = () => {
+    const w = GP.master && GP.master._salida
+    try { return w && !w.closed ? w.document.getElementById('gp-salida-video') : null } catch (_) { return null }
+  }
+  const opacidad = (o, seg = 0) => {
+    if (typeof document === 'undefined') return
+    const c = lienzo()
+    if (c && !document.body.style.background) document.body.style.background = '#000'
+    for (const el of [c, videoSalida()]) {
+      if (!el) continue
+      el.style.transition = seg > 0 ? `opacity ${seg}s linear` : 'none'
+      el.style.opacity = String(o)
+    }
+  }
+  const apagar = (op = {}) => {
+    const f = { ...cfg.fin, ...op }
+    clearInterval(luz.timer)
+    luz.apagada = true
+    if (f.tipo === 'negro') { opacidad(0); return }
+    if (f.tipo === 'strobo') {
+      let i = 0
+      const total = Math.max(1, f.destellos | 0) * 2
+      luz.timer = setInterval(() => {
+        i++
+        if (i >= total) { clearInterval(luz.timer); opacidad(0); return }
+        opacidad(i % 2 ? 0 : 1)
+      }, Math.max(20, f.ms))
+      return
+    }
+    opacidad(0, Math.max(0, f.segundos))   // fundido
+  }
+  const prender = (seg = cfg.volverLuz) => {
+    if (!luz.apagada) return
+    clearInterval(luz.timer)
+    luz.apagada = false
+    opacidad(1, seg)
+  }
+
+  // v1.8: la luz según dónde estamos
+  //   inicio (0) → negro si la canción arranca en negro (salvo suspendido: se ve para diseñar)
+  //   fin (modo partes) → apagón del 65 · cualquier otro → luz (con fundido si venía de negro)
+  const luzSegun = (n, avisar = true) => {
+    if (!can) return
+    if (n === 0 && can.negro && !mem.suspendido) { if (!luz.apagada) apagar({ tipo: 'negro' }); return }
+    if (n > 0 && can.partes && can.info[n].parte === 'fin') { if (avisar && !mem.suspendido) apagar(can.fin); return }
+    prender(n === 0 ? 0 : cfg.encender)
   }
 
   // ============================================================
@@ -219,7 +327,9 @@
       if (cfg.botonAnterior != null) M.luz(cfg.botonAnterior, ant)
       if (cfg.botonSiguiente != null) M.luz(cfg.botonSiguiente, sig)
     }
-    const fijos = () => mem.suspendido ? poner(2, 2) : poner(numero > 0 ? 1 : 0, numero < total ? 1 : 0)
+    const fijos = () => mem.suspendido ? poner(2, 2)
+      : can.orden ? poner(numero > 0 ? 1 : 0, mem.pos < can.orden.length - 1 ? 1 : 0)
+      : poner(numero > 0 ? 1 : 0, numero < total ? 1 : 0)
     if (!aviso || mem.suspendido || !(cfg.avisoMs > 0)) { fijos(); return }
     let fase = 0
     const pasos = Math.max(2, Math.round(cfg.avisoMs / 125))
@@ -235,6 +345,13 @@
   const textoEstado = () => {
     const total = can.lista.length - 1
     let t = numero === 0 ? 'inicio' : `${numero}/${total} · ${objetivo.nombre}`
+    if (can.partes && numero > 0) {
+      const i = can.info[numero]
+      const etiqueta = `${i.parte}${can.partes[i.parte].length > 1 ? ' ' + (i.variante + 1) : ''}`
+      t = objetivo.nombre && objetivo.nombre !== etiqueta ? `${etiqueta} · ${objetivo.nombre}` : etiqueta
+      if (can.orden) t = `${mem.pos + 1}/${can.orden.length} · ${t}`
+    }
+    if (luz.apagada) t += '  · ■ apagado'
     if (mem.suspendido) {
       t = `⏸ ${t}`
       if (mem.sombra !== numero) t += `  ·  canción en ${mem.sombra}`
@@ -288,10 +405,62 @@
       }
     }
     tick()
+    luzSegun(n, avisar)
     mostrar(origen, avisar && n !== anterior)
     if (avisar && can.alEntrar) {
       try { can.alEntrar(objetivo, n, anterior) } catch (err) { console.error('[GP estados] alEntrar:', err) }
     }
+  }
+
+  // ============================================================
+  // Modo partes (v1.7)
+  // ============================================================
+  // índice (en can.lista) de la variante v de una parte (si no hay tantas, la última)
+  const indiceDe = (parte, v) => {
+    const l = can.partes[parte]
+    return l ? l[Math.min(Math.max(0, v), l.length - 1)] : null
+  }
+  // con orden: cuántas veces apareció la parte antes de la posición p
+  const vueltasHasta = (p) => {
+    const v = {}
+    for (let i = 0; i < p; i++) v[can.orden[i]] = (v[can.orden[i]] || 0) + 1
+    return v
+  }
+  // ir a la posición p del orden
+  const irPos = (p, origen) => {
+    p = Math.max(0, Math.min(can.orden.length - 1, p))
+    const parte = can.orden[p]
+    const v = vueltasHasta(p)
+    const n = indiceDe(parte, v[parte] || 0)
+    mem.pos = p
+    mem.vueltas = v
+    mem.vueltas[parte] = (v[parte] || 0) + 1
+    if (n == null) { console.warn(`[GP estados] el orden dice "${parte}" pero la canción no define esa parte`); return }
+    entrar(n, { origen })
+  }
+  // llegó una nota del canal de estados
+  const porNota = (nota) => {
+    const parte = cfg.notasPartes[nota]
+    if (!parte) { console.info(`[GP estados] nota ${nota} del canal ${cfg.canal}: no es ninguna parte (se ignora)`); return }
+    if (parte === 'inicio') { mem.vueltas = {}; mem.pos = -1 }
+    const v = mem.vueltas[parte] || 0
+    mem.vueltas[parte] = v + 1
+    if (can.orden) {
+      // se ubica en la próxima aparición de esa parte en el orden (si no está, sigue contando igual)
+      let j = -1
+      for (let i = mem.pos + 1; i < can.orden.length; i++) if (can.orden[i] === parte) { j = i; break }
+      if (j >= 0) mem.pos = j
+      else console.info(`[GP estados] llegó ${parte}, que el orden no esperaba acá`)
+    }
+    const n = indiceDe(parte, v)
+    if (n == null) { console.warn(`[GP estados] llegó "${parte}" (nota ${nota}) y la canción no define esa parte`); return }
+    if (mem.suspendido) {
+      mem.sombra = n
+      cartel(textoEstado())
+      console.info(`[GP estados] suspendido · la canción pasó a ${parte} ${v + 1}  (GP.estados.alcanzar() para ir)`)
+      return
+    }
+    entrar(n, { origen: `canal ${cfg.canal} · nota ${nota}` })
   }
 
   // ============================================================
@@ -306,6 +475,7 @@
       const ahora = performance.now()
       if (ahora - ultimaNota < cfg.antirrebote) return
       ultimaNota = ahora
+      if (can.partes) { porNota(d1); return }   // v1.7: la nota dice la parte
       if (mem.suspendido) {
         // modo diseño: no cambia, pero lleva la cuenta de por dónde va la canción
         mem.sombra = Math.min(mem.sombra + 1, can.lista.length - 1)
@@ -373,6 +543,35 @@
       estados = Object.keys(estados).map(Number).filter(n => n >= 1).sort((a, b) => a - b).map(n => op.estados[n])
     }
 
+    // v1.7 modo partes: las variantes de cada parte se ponen en fila y se reusa todo lo de la lista
+    let partes = null
+    const info = [{ parte: null, variante: 0 }]
+    if (op.partes) {
+      partes = {}
+      const plana = []
+      for (const parte of Object.keys(op.partes)) {
+        if (!PARTES.includes(parte)) console.warn(`[GP estados] parte "${parte}" desconocida: las partes son ${PARTES.join(', ')}`)
+        const vars = Array.isArray(op.partes[parte]) ? op.partes[parte] : [op.partes[parte]]
+        partes[parte] = []
+        vars.forEach((e, i) => {
+          const r = { ...(e || {}) }
+          if (!r.nombre) r.nombre = vars.length > 1 ? `${parte} ${i + 1}` : parte
+          plana.push(r)
+          partes[parte].push(plana.length)            // índice en la lista (0 = inicio previo)
+          info[plana.length] = { parte, variante: i }
+        })
+      }
+      // como: 'verso' (1.ª variante) · 'verso 2' → número de la lista
+      plana.forEach((e, i) => {
+        if (typeof e.como !== 'string') return
+        const m = /^\s*([a-z]+)\s*(\d+)?\s*$/i.exec(e.como)
+        const l = m && partes[m[1]]
+        if (!l) throw new Error(`GP estados: "${info[i + 1].parte}" dice como: '${e.como}', y esa parte no existe`)
+        e.como = l[Math.min(Math.max(1, Number(m[2] || 1)), l.length) - 1]
+      })
+      estados = plana
+    }
+
     // claves que manejan los estados: los controles + todo lo que anote algún estado
     const claves = new Set(Object.keys(controles))
     estados.forEach(e => Object.keys(e || {}).forEach(k => { if (!RESERVADAS.has(k)) claves.add(k) }))
@@ -421,7 +620,18 @@
     })
 
     const cancion = op.cancion ?? (GP.tools && GP.tools.config ? GP.tools.config.cancion : null)
-    can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null }
+    can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null,
+            negro: op.negroHastaEmpezar ?? cfg.negroHastaEmpezar }   // v1.8
+    if (partes) {
+      can.partes = partes
+      can.info = info
+      can.fin = { ...cfg.fin, ...(op.fin || {}) }
+      if (Array.isArray(op.orden) && op.orden.length) {
+        const malas = op.orden.filter(p => !partes[p])
+        if (malas.length) console.warn(`[GP estados] el orden nombra partes que la canción no define: ${[...new Set(malas)].join(', ')}`)
+        can.orden = op.orden.slice()
+      }
+    }
 
     // los pads tienen que estar habilitados en GP_midi para que el Akai los cambie
     // (los que faltan entran como toggle; los que ya están conservan su modo)
@@ -438,24 +648,56 @@
     }
 
     // misma canción → seguimos en el mismo estado (reevaluar no vuelve al principio)
-    if (mem.cancion !== cancion) { mem.cancion = cancion; mem.numero = 0; mem.sombra = 0; mem.suspendido = false }
+    if (mem.cancion !== cancion) {
+      mem.cancion = cancion; mem.numero = 0; mem.sombra = 0; mem.suspendido = false
+      mem.vueltas = {}; mem.pos = -1
+      prender(0)                       // canción nueva: si la anterior terminó en apagón, vuelve la luz
+    }                                  // (v1.8: entrar() la vuelve a negro si arranca en negro)
     entrar(Math.min(mem.numero, lista.length - 1), { fundir: false, avisar: false, origen: 'init', conservar: mem.suspendido })
     return E
   }
 
+  // con orden (modo partes), 87/88 recorren la canción esperada; si no, la lista de estados
   E.siguiente = (origen = 'código') => {
     if (!can) return E
+    if (can.orden) {
+      if (mem.pos >= can.orden.length - 1) { console.info('[GP estados] ya estás en el final del orden'); return E }
+      irPos(mem.pos + 1, origen)
+      return E
+    }
     if (numero >= can.lista.length - 1) { console.info('[GP estados] ya estás en el último estado'); return E }
     entrar(numero + 1, { origen })
     return E
   }
   E.anterior = (origen = 'código') => {
-    if (!can || numero <= 0) return E
+    if (!can) return E
+    if (can.orden) {
+      if (mem.pos <= 0) { mem.pos = -1; mem.vueltas = {}; entrar(0, { origen }); return E }
+      irPos(mem.pos - 1, origen)
+      return E
+    }
+    if (numero <= 0) return E
     entrar(numero - 1, { origen })
     return E
   }
   E.ir = (n, origen = 'código') => { entrar(n, { origen }); return E }
-  E.reiniciar = () => { mem.sombra = 0; entrar(0, { fundir: false, origen: 'reiniciar' }); return E }
+  // modo partes: ir a una parte ('verso', 2 = segunda variante) como si hubiera llegado su nota
+  E.parte = (parte, variante = 1) => {
+    if (!can || !can.partes) { console.info('[GP estados] esta canción no usa partes'); return E }
+    const n = indiceDe(parte, variante - 1)
+    if (n == null) { console.warn(`[GP estados] la canción no define "${parte}"`); return E }
+    entrar(n, { origen: 'código' })
+    return E
+  }
+  E.reiniciar = () => {
+    mem.sombra = 0; mem.vueltas = {}; mem.pos = -1
+    prender(0)
+    entrar(0, { fundir: false, origen: 'reiniciar' })   // v1.8: si arranca en negro, queda en negro
+    return E
+  }
+  // apagón / luz a mano (prueba): GP.estados.apagar({ tipo: 'strobo' }) · GP.estados.luz()
+  E.apagar = (op) => { apagar({ ...(can && can.fin), ...(op || {}) }); if (can) mostrar('apagón'); return E }
+  E.luz = (seg) => { prender(seg); if (can) mostrar('luz'); return E }
 
   // ============================================================
   // Modo diseño: suspender los estados
@@ -466,6 +708,7 @@
   E.suspender = (v = !mem.suspendido) => {
     mem.suspendido = !!v
     if (mem.suspendido) mem.sombra = numero
+    luzSegun(numero, false)   // v1.8: suspendido se ve siempre · al reanudar en el inicio vuelve a negro
     if (can) mostrar(mem.suspendido ? 'suspendido: el canal de estados no mueve nada' : 'reanudado')
     if (!mem.suspendido && mem.sombra !== numero) console.info(`[GP estados] la canción va por el ${mem.sombra}: GP.estados.alcanzar() para ir`)
     return E
@@ -601,6 +844,8 @@
     total: { get: () => (can ? can.lista.length - 1 : 0) },
     actual: { get: () => objetivo },                                // el estado actual, resuelto
     nombre: { get: () => (objetivo && objetivo.nombre) || '' },
+    parte: { get: () => (can && can.partes && can.info[numero] ? can.info[numero].parte : null) },   // v1.7
+    apagado: { get: () => luz.apagada },
     suspendido: { get: () => mem.suspendido },
     cancionEn: { get: () => mem.sombra },                            // por dónde va la canción
     // control físico → nombre en la canción: { F3: 'brillo', N11: 'strobe', V2: 'forma', M8: 'muteCanal1' }

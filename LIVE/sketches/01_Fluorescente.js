@@ -1,17 +1,27 @@
 // ============================================================
-// 01_Fluorescente.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 04/11/2026 desde produccion/01_Fluorescente/sketches/01_Fluorescente_v05.js
+// 01_Fluorescente.js  ·  LIVE/sketches/   (= produccion/01_Fluorescente/sketches/01_Fluorescente_v07.js, validada 03/12/2026)
 // Canción: 01_Fluorescente (Gordo y Papu) · Fase 3
 // Rol: sketch de la canción — sólo configuración, estados y ruteo.
-//      Motor: produccion/01_Fluorescente/arq/GP_01_Fluorescente__visual.js (v2.17)
-//      (midi, tools y estados cargan de LIVE/arq)
-// Actualizado: 22/10/2026 (v05: une la v03 de producción con las mejoras de LIVE.
-//              De la v03 se conserva tal cual: cómo influyen las notas (movimiento parejo, sin freno en
-//              silencio, arpegio repartido entre 36 y 96, bombo sólo 35/36) y los pads de la fila 1
-//              (N11 rotar 90 · N12/N13/N14 voces arpegio/bajo/batería · N15 rotar mitad · N16 atraso).
-//              De LIVE: versiones V1–V8, F1 doble sentido, F5/F6 strobo e inversos, F7 cómo avanza,
-//              F8 hacia dónde, bandas N21/N31, atrasos largos N26/N36, borde duro, estados y tools.
-//              Las v03 y v04 quedan como estaban. Filas: 8 = canal 1 · 7 = canal 10 · 6 = canal 9)
+//      Motor: LIVE/arq/GP_01_Fluorescente__visual.js (sin cambios)
+//      Estados: LIVE/arq/GP_estados.js (v1.8)
+//      (midi y tools cargan de LIVE/arq)
+// Actualizado: 03/12/2026 (v07, sobre v06): MODO de estados elegible. 'lista' = la forma vieja (cada nota
+//              del canal 16 pasa al siguiente) con los 11 ESTADOS de LIVE, para curarlos · 'partes' = la forma
+//              nueva (la nota dice la parte). Cuando los estados estén resueltos se reparten en PARTES y se
+//              cambia MODO a 'partes'. Lo demás igual a v06.
+//              + SIN PADS DE VOZ (N12/N13/N14): cada voz se calla con el MUTE de su fila, y los estados
+//              anotan los mutes (muteBajo M8 · muteArpegio M7 · muteMelodias M6 · muteBateria M5).
+//              En los ESTADOS: vozBajo: false → muteBajo: true · vozBateria: false → muteBateria: true.
+//              01/12/2026 (v06, después del ensayo del 01/12): parte de la v05 de LIVE.
+//              · Canales nuevos de la banda: 1 bajo · 2 melodías · 9 texturas · 10 arpegios · 16 estados.
+//                Filas: 8 = canal 1 bajo (principal) · 7 = canal 10 arpegio · 6 = canal 2 melodías
+//                (se ve en el Akai, todavía sin efecto) · el canal 9 queda afuera por ahora
+//              · La batería no llega por MIDI: base rítmica a partir del clock (RITMO, abajo) y
+//                batería a mano en la fila 5 (col 1-3 bombo · 4-6 caja · 7-8 hat). El mute 85 calla el clock.
+//                La fila 4 queda para los pads.
+//              · Estados por PARTES (nota del canal 16: 60 inicio · 61 verso · 62 estribillo ·
+//                63 bajada · 64 outro · 65 fin) y apagón al final (FIN).
+//              La v05 queda como está (LIVE/sketches/01_Fluorescente.js).
 // ============================================================
 
 // ---- carga de scripts ----
@@ -34,7 +44,7 @@ const cargarGP = async (ruta) => {
 
 await cargarGP('LIVE/arq/GP_midi.js')                     // Akai: faders, botones, filas, LEDs, FMASTER fundido
 await cargarGP('LIVE/arq/GP_tools.js')                    // SÓLO ENSAYO: grabador (89), panel, reproductor → en el show, borrá esta línea
-await cargarGP('LIVE/arq/GP_estados.js')                  // estados: cada nota del canal 16 pasa al siguiente
+await cargarGP('LIVE/arq/GP_estados.js')                  // estados v1.8: lista o partes · negro hasta la 1.ª nota del canal 16
 await cargarGP('LIVE/arq/GP_01_Fluorescente__visual.js')  // motor de Fluorescente
 
 if (GP.tools) { GP.tools.init({ cancion: '01_Fluorescente' }); GP.tools.panel() }
@@ -52,16 +62,15 @@ V.init({
   // ---- cómo influyen las notas: igual que la v03 ----
   // voces: rango de alturas que va de grave (0) a agudo (1). Como la v03: 36–96
   // (las notas del ensayo, 25–35, quedan abajo: pocas franjas, estables)
-  rangoArpegio: [36, 96],
-  rangoBajo: [24, 60],
+  // FUNCIONES INVERTIDAS (03/12): el canal 1 (bajo, fila 8) maneja la voz 'arpegio' del motor (color, franjas,
+  // avance) y el canal 10 (arpegio, fila 7) la voz 'bajo' (deformación, colorama por altura, sentido).
+  // Por eso cada rango del motor va con las notas del instrumento que la maneja:
+  rangoArpegio: [24, 60],   // voz 'arpegio' del motor ← notas del BAJO (canal 1, fila 8)
+  rangoBajo: [36, 96],      // voz 'bajo' del motor ← notas del ARPEGIO (canal 10, fila 7)
   // batería: como la v03 (la 37 del ensayo no pulsa)
   bateria: { bombo: [35, 36], caja: [38, 40], hat: [42, 44, 46] },
   ritmoPorDuracion: false,  // movimiento parejo: no depende de la duración de las notas
-  frenoSilencio: false,     // no frena en silencio
-  // voces activas (N12 / N13 / N14): apagada = esa voz no recibe notas
-  vozArpegio: true,
-  vozBajo: true,
-  vozBateria: true,
+  frenoSilencio: true,      // en silencio (0.6 s sin notas) el movimiento frena y queda quieto
 
   // decaimientos (segundos)
 
@@ -107,6 +116,15 @@ V.init({
   fundidoBandas: 0.6,   // segundos para separarse / alinearse
   respiraVel: 0.5,      // N31: más alto = se alinean más seguido
 
+  // base rítmica desde el clock (la batería no llega por MIDI). Cada carácter = una negra:
+  //   'x' = golpe · '.' = nada. El largo lo elegís: 4 = 1 compás · 16 = 4 compases (una frase) · 32 = 8.
+  //   Cuenta desde el Start del DAW. Los estados los pueden cambiar (ej: la bajada).
+  ritmoBombo: 'x...............',   // un golpe al empezar cada frase
+  ritmoCaja:  '........x.......',   // uno a mitad de frase
+  ritmoHat:   '....x.......x...',   // dos por frase · también acepta un número: golpes por negra (1 · 2 · 4)
+  ritmoFuerza: 0.8,      // fuerza de cada golpe del clock (0 a 1)
+  fuerzaHat: 0.3,        // hat (fila 5 col 7-8 y el clock): cuánto agranda el pixelado (1 = como antes, muy fuerte)
+
   demo: false,       // true = notas falsas para probar sin MIDI
 })
 
@@ -133,24 +151,34 @@ const CONTROLES = {
   direccion:   'F8',
   verDireccion: 'V8',
   rotar90:       'N11',
-  vozArpegio:    'N12',
-  vozBajo:       'N13',
-  vozBateria:    'N14',
   rotarMitad:    'N15',
   delayMitad:    'N16',
   bandas:        'N21',
   delayMitad2:   'N26',
   bandasRespira: 'N31',
   delayMitad3:   'N36',
+  // mutes de cada canal (true = muteada: esa voz no recibe notas de la banda; a mano sigue)
+  muteBajo:      'M8',   // canal 1 · bajo
+  muteArpegio:   'M7',   // canal 10 · arpegio
+  muteMelodias:  'M6',   // canal 2 · melodías
+  muteBateria:   'M5',   // batería: calla la base del clock (a mano sigue)
 }
 
 
 // ============================================================
-// ESTADOS — cada nota del canal 16 pasa al siguiente.
+// MODO DE ESTADOS
+//   'lista'  = forma vieja: cualquier nota del canal 16 pasa al ESTADO siguiente (para curarlos;
+//              87 / 88 recorren la lista · Ctrl+Alt+C copia el estado actual como línea de ESTADOS)
+//   'partes' = forma nueva: la nota dice la parte (60 inicio … 65 fin) → usa PARTES, FIN y ORDEN
+// ============================================================
+const MODO = 'lista'
+
+
+// ============================================================
+// ESTADOS (modo 'lista') — copiados de LIVE/sketches/01_Fluorescente.js el 03/12/2026.
 // Cada estado anota sólo lo que cambia respecto de la BASE.
 //   como: N   → arranca del estado N y le cambia lo que anota
 //   fundido   → segundos que tarda en llegar (si no se anota: 0.3)
-// ⚠ EJEMPLO para probar el sistema: hay que curarlos con la canción.
 // ============================================================
 const ESTADOS = [
   /* 1 · 23:40 · desde 2 · nuevo */
@@ -168,28 +196,63 @@ const ESTADOS = [
   /* 7 · 00:10 · desde inicio */
   { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
   /* 8 · 00:20 · desde inicio */
-  { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, vozBajo: false, vozBateria: false },
+  { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, muteBajo: true, muteBateria: true },
   /* 9 · 00:23 · desde inicio */
-  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 10 · 00:36 · desde 9 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 11 · 00:36 · desde 9 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, vozBajo: false, vozBateria: false, bandasRespira: true },
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
 ]
 
 
+// ============================================================
+// PARTES (modo 'partes') — la nota del canal 16 dice qué parte es (GP_estados v1.7):
+//   60 inicio · 61 verso · 62 estribillo · 63 bajada rítmica · 64 outro · 65 fin
+// Cada parte anota sólo lo que cambia respecto de la BASE.
+//   una lista = variantes: la 1.ª vez que llega esa parte usa la 1, la 2.ª la 2…
+//              (si llega más veces que variantes, repite la última)
+//   como: 'verso'  → arranca de esa parte (como: 'verso 2' = de su 2.ª variante)
+//   fundido        → segundos que tarda en llegar (si no se anota: 0.3)
+// ⚠ EJEMPLO para probar el sistema (salen de los estados de la v05): hay que curarlos con la canción.
+// ============================================================
+const PARTES = {
+  inicio:     { nombre: 'intro', pulso: 0.3 },
+  verso: [
+    { nombre: 'entra la batería', pulso: 0.6, flash: 0.4, velocidad: 0.3 },
+    { como: 'verso', nombre: 'verso con kaleid', kaleid: 0.25 },
+  ],
+  estribillo: [
+    { nombre: 'partido', pulso: 0.6, delayMitad: true, kaleid: 0.3 },
+    { como: 'estribillo', nombre: 'giro', rotarMitad: true, deformacion: 0.4, colorama: 0.2 },
+  ],
+  bajada:     { nombre: 'bajada: bombo en negras', pulso: 0.9, velocidad: 0, flash: 0,
+                ritmoBombo: 'xxxx', ritmoCaja: '....', ritmoHat: 0 },
+  outro:      { como: 'estribillo', nombre: 'outro', fundido: 1, kaleid: 0.5 },
+  fin:        { como: 'inicio', nombre: 'final', fundido: 1 },
+}
+
+// cómo se apaga al llegar el 65 (no toca el FMASTER):
+//   { tipo: 'negro' } corte seco · { tipo: 'fundido', segundos: 2 } · { tipo: 'strobo', destellos: 8, ms: 70 }
+const FIN = { tipo: 'fundido', segundos: 2 }
+
+// la canción como vino en el ensayo del 01/12 (87 / 88 la recorren; si los músicos cambian algo, se resincroniza sola)
+const ORDEN = ['inicio', 'verso', 'verso', 'estribillo', 'verso', 'verso', 'estribillo', 'outro', 'fin']
 
 
 // ============================================================
-// AKAI — mapa LIVE (mismo orden de canales que Vociferan)
-//   fila 8 → canal 1, arpegio. Tocás un pad = una nota de arpegio (grave a la izquierda). Mute: botón 82
-//   fila 7 → canal 10, batería. A mano: col 1-3 bombo · col 4-6 caja · col 7-8 hat. Mute: botón 83
-//   fila 6 → canal 9, bajo (22/10: pasa del canal 2 al 9). Mute: botón 84
-//   fila 5 → libre
+// AKAI — mapa LIVE (canales de la banda, ensayo 01/12)
+//   fila 8 → canal 1, BAJO (principal): maneja el color, las franjas y su avance (lo que antes hacía el arpegio). Mute: 82
+//   fila 7 → canal 10, ARPEGIO: deformación (F4), colorama por altura (V3) y sentido (V8). Mute: 83
+//   fila 6 → canal 2, melodías: se ven en el Akai, todavía sin efecto. Mute: botón 84
+//   fila 5 → BATERÍA (no llega por MIDI): la base rítmica sale del clock (RITMO, abajo).
+//            A mano: col 1-3 bombo · col 4-6 caja · col 7-8 hat. Mute: botón 85 (calla el clock; a mano sigue)
+//   El canal 9 (texturas) queda afuera por ahora.
+//   Los mutes 82–85 los manejan también los estados (muteBajo / muteArpegio / muteMelodias / muteBateria).
 //   Mutear una fila congela esa voz: deja de recibir notas pero no se apaga de golpe.
 //   Fila 1 (como la v03):
-//     N11 = rotar todo 90° · N12 / N13 / N14 = voz arpegio / bajo / batería (prendido = recibe notas;
-//     apagado = esa voz no recibe) · N15 = rotar la mitad derecha · N16 = atrasar la mitad derecha (200 ms)
+//     N11 = rotar todo 90° · N12 / N13 / N14 libres (las voces se callan con el mute de su fila)
+//     N15 = rotar la mitad derecha · N16 = atrasar la mitad derecha (200 ms)
 //   Debajo de su pariente:
 //     N21 / N31 (bajo N11) = bandas que se desalinean (al apagar se alinean) / bandas que respiran
 //     N26 / N36 (bajo N16) = atrasar la mitad derecha más: 500 ms / 1 s (si hay varios, manda el más largo)
@@ -202,41 +265,118 @@ const ESTADOS = [
 //   V6 (arriba de F6) = pulso de bombo: agranda (apagado) / strobo (prendido) / achica (parpadea)
 //   F7 = cómo avanzan las franjas · V7: continuo (apagado) / a saltos con el arpegio (prendido) / empuje del bombo (parpadea)
 //   F8 = hacia dónde (0 = nada) · V8: ida y vuelta con el bajo (apagado) / choque en el centro (prendido) / vertical (parpadea)
-//   87 / 88 = estado anterior / siguiente (ensayo o emergencia)
+//   87 (arriba) = parte siguiente · 88 (abajo) = anterior (ensayo o emergencia, siguen el ORDEN)
 //   89 = grabador (GP_tools) · FMASTER = fundido a negro
 // ============================================================
-GP.midi.buttons(['N11', 'N12', 'N13', 'N14', 'N15', 'N16', 'N21', 'N26', 'N31', 'N36'])
+GP.midi.buttons({
+  N11: 'toggle', N15: 'toggle', N16: 'toggle',
+  N21: 'toggle', N26: 'toggle', N31: 'toggle', N36: 'toggle',
+})
 GP.midi.versiones({ F1: 3, F2: 3, F3: 3, F4: 3, F5: 3, F6: 3, F7: 3, F8: 3 })   // V1 pixelado: textura / todo / tiras · V2 kaleid: textura / mandala / gira · V3 colorama: fijo / altura / viaja · V4 deformación: ola / ondas / líquido
 //   V5 flash: flash / strobo / a negro · V6 pulso: agranda / strobo / achica
 //   V7 avance: continuo / a saltos / bombo · V8 dirección: ida y vuelta / choque / vertical
 GP.midi.filas({
-  8: { canal: 1, rango: [25, 36] },   // pads: las notas del ensayo (25–35) repartidas en la fila
-  7: { canal: 10, pulso: 'vuelta' },
-  6: { canal: 9, rango: V.C.rangoBajo },
-  5: null,
+  8: { canal: 1,  rango: [24, 60] },   // bajo  ⚠ revisar el rango cuando llegue el MIDI real
+  7: { canal: 10, rango: [36, 96] },   // arpegio  ⚠ ídem
+  6: { canal: 2,  rango: [48, 84] },
+  5: { clock: true },                         // batería: el clock (abajo) + a mano · se mutea con 85 (GP_midi v1.18)
 })
-const VOZ_DE_FILA = { 8: 'arpegio', 6: 'bajo' }
-const PIEZA_DE_COLUMNA = ['bombo', 'bombo', 'bombo', 'caja', 'caja', 'caja', 'hat', 'hat']
+// manual en pantalla (2.º paso del Shift): el de la v07 (LIVE/manuales/01_Fluorescente.txt es el de la LIVE)
+GP.midi.manual(`01 · FLUORESCENTE  (v07)                            Akai
+
+FADERS (botón arriba del fader = versión)
+  F1 pixelado      textura · todo · tiras        (al medio normal, abajo bloques, arriba fino)
+  F2 kaleid        textura · mandala · gira
+  F3 colorama      fijo · altura (fila 7) · viaja (fila 7)
+  F4 deformación   ola · ondas · líquido          (cada nota de la fila 7 la empuja)
+  F5 flash caja    flash · strobo · a negro
+  F6 pulso bombo   agranda · strobo · achica
+  F7 avance        continuo · a saltos (fila 8) · empuje del bombo
+  F8 dirección     ida y vuelta (fila 7) · choque · vertical   (0 = quieto)
+
+PADS
+  N11 rotar 90°          N15 rotar la mitad derecha     N16 atrasar la mitad (200 ms)
+  N21 bandas que se desalinean   N26 atraso 500 ms
+  N31 bandas que respiran        N36 atraso 1 s
+
+DISPARO (a mano = lo mismo que el canal)
+  fila 8 · BAJO (ch 1)      LO PRINCIPAL: color de las franjas (cada nota) · altura = cuántas franjas
+                            · velocidad del avance · F7 V7 a saltos
+  fila 7 · ARPEGIO (ch 10)  se ve SÓLO con estos arriba:
+                            F4 deformación (cada nota empuja la onda; F4 en 0 = nada)
+                            F3 con V3 prendido/parpadeo (color sigue la altura / viaja)
+                            F8 con V8 apagado (cada nota da vuelta el sentido)
+  fila 6 · melodías (ch 2)  sin efecto todavía
+  fila 5 · BATERÍA (clock)  col 1-3 bombo · 4-6 caja · 7-8 hat (pixelado, suave)
+                            el clock golpea por frase (16 negras) desde el Start del DAW
+
+MUTES   82 bajo · 83 arpegio · 84 melodías · 85 batería del clock (a mano sigue)
+ESTADOS 87 siguiente (arriba) · 88 anterior (abajo) · negro hasta la 1.ª nota del ch 16
+OTROS   FMASTER fundido · SHIFT ocultar / manual · REC en pantalla (clic)`)
+
+const VOZ_DE_FILA = { 8: 'arpegio', 7: 'bajo' }   // funciones invertidas: el bajo (fila 8) maneja lo principal
 
 // los estados van después de V.init, de los botones y de las filas
 GP.estados.init({
   cancion: '01_Fluorescente',
   destino: V.C,
   controles: CONTROLES,
-  estados: ESTADOS,
+  ...(MODO === 'partes'
+    ? { partes: PARTES, fin: FIN, orden: ORDEN }   // forma nueva: la nota dice la parte
+    : { estados: ESTADOS }),                        // forma vieja: cada nota pasa al siguiente
 })
 
-// voces activas (N12 / N13 / N14): como la v03, una voz apagada no recibe notas
-const VOZ_ACTIVA = { 8: 'vozArpegio', 6: 'vozBajo', 7: 'vozBateria' }
 
-GP.midi.alDisparo(({ fila, columna, nota, vel, on, origen }) => {
-  if (VOZ_ACTIVA[fila] && !V.C[VOZ_ACTIVA[fila]] && on) return
+const PIEZA_DE_COLUMNA = ['bombo', 'bombo', 'bombo', 'caja', 'caja', 'caja', 'hat', 'hat']
+
+GP.midi.alDisparo(({ fila, columna, nota, vel, on }) => {
   if (VOZ_DE_FILA[fila]) { V.nota(VOZ_DE_FILA[fila], nota, vel, on); return }
-  if (fila === 7) {
-    if (origen === 'canal') V.nota('bateria', nota, vel, on)
-    else if (on) V.golpe(PIEZA_DE_COLUMNA[columna], vel / 127)
+  // fila 5: batería a mano (siempre: el mute 85 sólo calla el clock)
+  if (fila === 5 && on) {
+    const pieza = PIEZA_DE_COLUMNA[columna]
+    V.golpe(pieza, vel / 127 * (pieza === 'hat' ? V.C.fuerzaHat : 1))
   }
+  // fila 6 (melodías): todavía sin efecto
 })
+
+
+// ============================================================
+// RITMO — base rítmica desde el clock MIDI (24 pulsos por negra).
+// Cuenta las negras desde el Start del DAW (o del reproductor de ensayo): un patrón de 16 = una frase de 4 compases.
+// El patrón vive en V.C (ritmoBombo / ritmoCaja / ritmoHat): lo cambian las partes.
+// Sin clock (o con el DAW parado) no golpea.
+// ============================================================
+const RITMO = window._gpRitmoFluo || (window._gpRitmoFluo = { tick: -1, corriendo: false, ultimo: 0 })
+const COLUMNAS_DE_PIEZA = { bombo: [0, 1, 2], caja: [3, 4, 5], hat: [6, 7] }   // igual que a mano
+const golpeEn = (patron, negra) => typeof patron === 'string' && patron.length && patron[negra % patron.length] === 'x'
+window._gpMidiBus.escuchar('fluorescenteRitmo', (nombre, data) => {
+  const st = data[0]
+  if (st === 0xfa) { RITMO.tick = -1; RITMO.corriendo = true; return }   // Start: vuelve al compás 1
+  if (st === 0xfb) { RITMO.corriendo = true; return }                    // Continue
+  if (st === 0xfc) { RITMO.corriendo = false; return }                   // Stop
+  if (st !== 0xf8) return
+  RITMO.ultimo = performance.now()
+  if (!RITMO.corriendo) return
+  RITMO.tick++
+  // fila 5 muteada (85 o un estado con muteBateria): el clock no golpea, pero los LEDs siguen mostrando el ritmo
+  const callado = GP.midi.muteado(5)
+  const golpear = (pieza, f) => {
+    if (GP.midi.mostrar) GP.midi.mostrar(5, COLUMNAS_DE_PIEZA[pieza])
+    if (!callado) V.golpe(pieza, f)
+  }
+  const t = RITMO.tick
+  const fuerza = V.C.ritmoFuerza
+  const hatF = fuerza * 0.7 * V.C.fuerzaHat
+  const hatNum = typeof V.C.ritmoHat === 'number' ? V.C.ritmoHat | 0 : 0   // número = golpes por negra
+  if (hatNum > 0 && t % Math.round(24 / hatNum) === 0) golpear('hat', hatF)
+  if (t % 24 !== 0) return
+  const negra = Math.floor(t / 24)   // negras desde el Start: el patrón puede durar varios compases
+  if (golpeEn(V.C.ritmoHat, negra)) golpear('hat', hatF)
+  if (golpeEn(V.C.ritmoBombo, negra)) golpear('bombo', fuerza)
+  if (golpeEn(V.C.ritmoCaja, negra)) golpear('caja', fuerza)
+})
+// en el show, al pasar a otra canción el master deja de escuchar el clock de Fluorescente
+if (GP.master && GP.master.alSalir) GP.master.alSalir(() => window._gpMidiBus.escuchar('fluorescenteRitmo', null))
 
 
 // ============================================================
@@ -247,7 +387,7 @@ update = (dt) => {
   // al mutear una fila, lo que estaba sonando del Korg ya no recibe su note-off:
   // se suelta una vez acá para que no quede "sostenido" (lo que toques a mano después sigue normal)
   for (const [fila, voz] of Object.entries(VOZ_DE_FILA)) {
-    const muteada = GP.midi.muteado(Number(fila)) || !V.C[VOZ_ACTIVA[fila]]   // fila muteada o voz apagada (N12/N13)
+    const muteada = GP.midi.muteado(Number(fila))   // fila muteada (a mano o por un estado)
     if (muteada && !muteAntes[fila]) V.soltar(voz)
     muteAntes[fila] = muteada
   }

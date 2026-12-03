@@ -1,5 +1,5 @@
 // ============================================================
-// GP_M-LIVE_v05.js  ·  LIVE/
+// GP_M-LIVE_v06.js  ·  LIVE/
 // MASTER del show (Gordo y Papu) · Fase 3
 // Rol: un solo sketch que queda cargado toda la noche y va llamando a cada
 //      canción de LIVE/sketches/ sin tocarla. Entre canción y canción limpia
@@ -20,6 +20,9 @@
 //         proyector; el editor queda en tu pantalla · RESOLUCION de render fija (1920×1080)
 //         03/12/2026 (v05: respeta el NEGRO HASTA EMPEZAR de GP_estados v1.8 — si la canción
 //         nueva arranca en negro, el master no la prende: se prende con la 1.ª nota de estados (o 87))
+//         03/12/2026 (v06: SIN paso por negro — cada canción ya empieza y termina en negro por sus
+//         estados, así que el master corta seco. Sólo se asegura de que el lienzo quede visible
+//         si la canción nueva no arranca en negro)
 // ============================================================
 //
 // CÓMO SE USA
@@ -95,12 +98,6 @@ const RESOLUCION = [1920, 1080]
 //   Arrastrala al proyector y hacé DOBLE CLIC adentro: pantalla completa (Esc para salir)
 const SALIDA = true
 
-// paso por negro entre canciones (segundos). 0 en los tres = corte seco, como antes
-const NEGRO = {
-  salida: 0.8,    // fundido de la canción que se va
-  pausa: 0.4,     // negro entero (además del tiempo que tarde en cargar la nueva)
-  entrada: 1.0,   // fundido de la canción que llega
-}
 
 
 // ---- de dónde se lee todo ----
@@ -144,7 +141,7 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
 // MASTER
 // ============================================================
 ;(() => {
-  const VERSION = 'v05'
+  const VERSION = 'v06'
   const viejo = GP.master
   const M = GP.master = {
     _version: VERSION,
@@ -180,19 +177,18 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
     if (!fijo) cartelTimer = setTimeout(() => { cartel.style.opacity = 0 }, 3000)
   }
 
-  // ---- paso por negro: funde el lienzo de Hydra (el código y los paneles no se tocan) ----
+  // ---- el lienzo de Hydra ----
   const lienzo = () => document.getElementById('hydra-canvas') ||
     [...document.querySelectorAll('canvas')].sort((x, y) => y.width * y.height - x.width * x.height)[0]
-  const esperar = (seg) => new Promise(r => setTimeout(r, Math.max(0, seg) * 1000))
-  const fundir = async (opacidad, seg) => {
+  // sin fundidos: si la canción anterior dejó el lienzo apagado (estados), lo vuelve visible de golpe
+  const visible = () => {
     const c = lienzo(); if (!c) return
     if (!document.body.style.background) document.body.style.background = '#000'
     for (const el of [c, videoSalida()]) {
       if (!el) continue
-      el.style.transition = seg > 0 ? `opacity ${seg}s linear` : 'none'
-      el.style.opacity = String(opacidad)
+      el.style.transition = 'none'
+      el.style.opacity = '1'
     }
-    await esperar(seg)
   }
 
   // ---- ventana de salida (proyector): el lienzo de Hydra en vivo, sin nada encima ----
@@ -290,15 +286,12 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
     if (!(n >= 0 && n <= CANCIONES.length)) { console.warn(`[GP master] no hay canción ${n}`); return M }
 
     M.cargando = true
-    // paso por negro: funde la que se va (si había algo en pantalla)
-    if (M.actual !== 0 || M._anterior) await fundir(0, NEGRO.salida)
-    else await fundir(0, 0)
     M.limpiar()
     M.actual = n
 
     if (n === 0) {
       avisar('■ negro')
-      await fundir(1, 0)          // ya está en negro: el lienzo vuelve visible sin que se note
+      visible()                   // limpio = negro; el lienzo queda listo para la próxima
       M._anterior = null
       M.cargando = false
       return M
@@ -326,10 +319,8 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
       M.limpiar()
     }
     M._anterior = nombre
-    // negro entero un instante y fundido de entrada de la nueva
-    // (si la canción arranca en negro — GP_estados v1.8 — queda en negro: la prende su 1.ª nota de estados)
-    await esperar(NEGRO.pausa)
-    if (!(GP.estados && GP.estados.apagado)) await fundir(1, NEGRO.entrada)
+    // corte seco: si la canción arranca en negro (GP_estados v1.8) queda en negro hasta su 1.ª nota de estados
+    if (!(GP.estados && GP.estados.apagado)) visible()
     else avisar(`■ ${n} · ${nombre} · en negro hasta la 1.ª nota de estados (o 87)`)
     M.cargando = false
     return M
