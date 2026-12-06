@@ -1,7 +1,9 @@
 // ============================================================
 // 02_Buscando_Placer.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 30/11/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v07.js
-//   (la anterior de LIVE, la del 04/11, quedó en LIVE/sketches/trash/02_Buscando_Placer_v05.js)
+// Copiado a LIVE el 03/12/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v08.js
+//   (la anterior de LIVE, la v07 con videos, quedó en LIVE/sketches/trash/02_Buscando_Placer_v07.js)
+// 03/12/2026 (v08, sobre la v07 de LIVE): la fuente vuelve a IMÁGENES (MODO_FUENTE = 'imagen', sequence02).
+//   Los videos siguen disponibles: MODO_FUENTE = 'video'. Todo lo demás igual a la v07.
 // Hecho el 26/11/2026 a partir de LIVE/sketches/02_Buscando_Placer.js (la validada del 04/11).
 // Usa los mismos scripts de LIVE/arq (el motor no cambia: todo lo nuevo está en este sketch).
 // 26/11/2026 (v06): N48 = disparo automático a tempo (recuadros como la fila 8, a AUTO.bpm) ·
@@ -80,7 +82,7 @@ const V = GP.buscandoPlacer
 // ============================================================
 // IMÁGENES / VIDEOS
 // ============================================================
-const MODO_FUENTE = 'video'    // 'imagen' | 'video'
+const MODO_FUENTE = 'imagen'   // 'imagen' | 'video'  (v08: vuelve a imágenes)
 
 // del mismo lugar que el código: 'main' = lo último · hash = ese commit
 const ASSETS = GP_SHA === 'main'
@@ -251,7 +253,18 @@ const ESTADOS_PRUEBA = [
             apagaFondo: 2, negros: 3 },
 ]
 
-const ESTADOS = ESTADOS_PRUEBA   // ← poné ESTADOS_CANCION para volver a los 13 de la canción
+// ESTADOS CAPTURADOS en el ensayo del 03/12/2026 (Ctrl+Alt+C): van AL PRINCIPIO, antes de los 7 de prueba
+const ESTADOS_CAPTURADOS = [
+  /* 1 · 23:52 · desde 2 · 2 · se va con F8 maximo ultimo dos */
+  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', jitter: 0.37, pixelado: 1, marco: 1, tinte: 0.95, malaSenal: 1, zoom: 0.82, feedback: 0.46, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
+  /* 2 · 23:53 · desde 2 · 2 · se va con F8 maximo ultimo dos */
+  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', pixelado: 0, feedback: 0.46, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
+  /* 3 · 23:55 · desde 2 · 2 · se va con F8 maximo ultimo dos */
+  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', pixelado: 0, malaSenal: 1.00, feedback: 0.01, verAparicion: 2, negros: 3, colorBase: 0.08 },
+]
+
+// orden: 1-3 = los capturados el 03/12 · 4-10 = los 7 de prueba (antes 1-7)
+const ESTADOS = [...ESTADOS_CAPTURADOS, ...ESTADOS_PRUEBA]   // ← ESTADOS_CANCION para volver a los 13 de la canción
 
 
 // ============================================================

@@ -5,7 +5,9 @@
 //      ÚNICO dueño de los LEDs del Akai
 // Reemplaza a GP_xx__midibase.js (v0.9). Misma API + LEDs centralizados.
 // No usa hydra-midi.
-// Actualizado: 2026-12-03 (v1.19: GP.midi.mostrar(fila, columnas, ms) — la canción prende pads de una fila como si
+// Actualizado: 2026-12-03 (v1.20: el manual propio (GP.midi.manual) vale sólo para la canción que lo puso:
+//              al pasar a otra canción vuelve a LIVE/manuales/<canción>.txt)
+//              2026-12-03 (v1.19: GP.midi.mostrar(fila, columnas, ms) — la canción prende pads de una fila como si
 //              sonara una nota (ej. los golpes del clock en la fila 5): activa = se apagan · muteada = verde)
 //              2026-12-03 (v1.18: fila de CLOCK — GP.midi.filas({ 5: { clock: true } }): fila sin canal que se
 //              mutea como las demás (82-85 y los estados). LED: prendido mientras corre el clock · parpadea muteada.
@@ -73,7 +75,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.19'
+  const VERSION = 'v1.20'
 
   if (GP.midi && GP.midi._version === VERSION) return
 
@@ -772,6 +774,7 @@
   }
   const cargarManual = async () => {
     const cancion = cancionActual()
+    if (manual.propio && manual.cancion !== cancion) Object.assign(manual, { texto: null, propio: false })   // v1.20
     if (manual.propio || manual.cargando || (manual.texto && manual.cancion === cancion)) return
     if (!cancion) { manual.texto = 'Manual: esta canción no tiene nombre (GP.tools.init / GP.estados.init).'; return }
     manual.cargando = true
@@ -789,7 +792,7 @@
   function mostrarManual(visible) {
     const el = cajaManual()
     if (!visible) { el.style.display = 'none'; return }
-    if (!manual.propio && manual.cancion !== cancionActual()) manual.texto = null
+    if (manual.cancion !== cancionActual()) Object.assign(manual, { texto: null, propio: false })   // v1.20: otra canción
     el.textContent = manual.texto || 'cargando el manual…'
     el.style.display = ''
     ajustarManual(el)

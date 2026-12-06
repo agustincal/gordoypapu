@@ -183,26 +183,26 @@ const MODO = 'lista'
 const ESTADOS = [
   /* 1 · 23:40 · desde 2 · nuevo */
   { nombre: 'BASE Tranqui', pixelado: 0.0, verKaleid: 1 },
-   /* 2 · 23:34 · desde inicio */
+  /* 2 · 23:34 · desde inicio */
   { nombre: 'nuevo', pixelado: 0 },
   /* 3 · 23:53 · desde 2 · nuevo */
   { nombre: 'nuevo (copia)', pixelado: 1.00, verKaleid: 1, colorama: 0.52 },
   /* 4 · 23:54 · desde 2 · nuevo */
   { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, colorama: 0.18, deformacion: 0.99 },
-  /* 5 · 23:56 · desde 2 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, kaleid: 0.99, colorama: 0.28, deformacion: 0.99 },
+  /* 5 · 00:36 · desde 9 · nuevo · (era el 11, cambiado 03/12 23:35) */
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 6 · 23:59 · desde 1 · nuevo */
   { nombre: 'nuevo (copia)', pixelado: 0 },
-  /* 7 · 00:10 · desde inicio */
-  { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
+  /* 7 · 00:23 · desde inicio · (era el 9, cambiado 03/12 23:35) */
+  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 8 · 00:20 · desde inicio */
   { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, muteBajo: true, muteBateria: true },
-  /* 9 · 00:23 · desde inicio */
-  { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
-  /* 10 · 00:36 · desde 9 · nuevo */
+  /* 9 · 00:36 · desde 9 · nuevo · (era el 10, cambiado 03/12 23:43) */
   { nombre: 'nuevo (copia)', pixelado: 0.99, verKaleid: 1, verColorama: 1, deformacion: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
-  /* 11 · 00:36 · desde 9 · nuevo */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
+  /* 10 · 00:10 · desde inicio · (era el 9 → antes el 7, cambiado 03/12 23:43) */
+  { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
+  /* 11 · 23:56 · desde 2 · nuevo · (era el 5, cambiado 03/12 23:35) */
+  { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, kaleid: 0.99, colorama: 0.28, deformacion: 0.99 },
 ]
 
 
@@ -281,6 +281,19 @@ GP.midi.filas({
   6: { canal: 2,  rango: [48, 84] },
   5: { clock: true },                         // batería: el clock (abajo) + a mano · se mutea con 85 (GP_midi v1.18)
 })
+
+const VOZ_DE_FILA = { 8: 'arpegio', 7: 'bajo' }   // funciones invertidas: el bajo (fila 8) maneja lo principal
+
+// los estados van después de V.init, de los botones y de las filas
+GP.estados.init({
+  cancion: '01_Fluorescente',
+  destino: V.C,
+  controles: CONTROLES,
+  ...(MODO === 'partes'
+    ? { partes: PARTES, fin: FIN, orden: ORDEN }   // forma nueva: la nota dice la parte
+    : { estados: ESTADOS }),                        // forma vieja: cada nota pasa al siguiente
+})
+
 // manual en pantalla (2.º paso del Shift): el de la v07 (LIVE/manuales/01_Fluorescente.txt es el de la LIVE)
 GP.midi.manual(`01 · FLUORESCENTE  (v07)                            Akai
 
@@ -313,18 +326,6 @@ DISPARO (a mano = lo mismo que el canal)
 MUTES   82 bajo · 83 arpegio · 84 melodías · 85 batería del clock (a mano sigue)
 ESTADOS 87 siguiente (arriba) · 88 anterior (abajo) · negro hasta la 1.ª nota del ch 16
 OTROS   FMASTER fundido · SHIFT ocultar / manual · REC en pantalla (clic)`)
-
-const VOZ_DE_FILA = { 8: 'arpegio', 7: 'bajo' }   // funciones invertidas: el bajo (fila 8) maneja lo principal
-
-// los estados van después de V.init, de los botones y de las filas
-GP.estados.init({
-  cancion: '01_Fluorescente',
-  destino: V.C,
-  controles: CONTROLES,
-  ...(MODO === 'partes'
-    ? { partes: PARTES, fin: FIN, orden: ORDEN }   // forma nueva: la nota dice la parte
-    : { estados: ESTADOS }),                        // forma vieja: cada nota pasa al siguiente
-})
 
 
 const PIEZA_DE_COLUMNA = ['bombo', 'bombo', 'bombo', 'caja', 'caja', 'caja', 'hat', 'hat']

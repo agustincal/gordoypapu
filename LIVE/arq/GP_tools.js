@@ -8,7 +8,10 @@
 //       Sketch sin GP_midi: GP.tools.conectarMidi({ alMensaje: (nombre, data) => {...} })
 //       Sketch con GP_midi: GP.midi.alMensaje((nombre, data) => {...})
 //       y en el handler MIDI del sketch:  GP.tools.midi(entrada.name, msg.data)
-// Actualizado: 2026-11-06 (v1.20: caja de estados más abajo (no pisa los botones de Hydra) y nombre del estado más grande)
+// Actualizado: 2026-12-06 (v1.21: audio 'auto' = la canción del reproductor SÓLO si está sonando al apretar REC;
+//              si no, el micrófono. A los 4 s de grabar revisa que el audio traiga sonido: si llega en silencio,
+//              cartel rojo en pantalla (no sale al proyector) y aviso en consola. Al grabar avisa de dónde sale el audio)
+//              2026-11-06 (v1.20: caja de estados más abajo (no pisa los botones de Hydra) y nombre del estado más grande)
 //              2026-11-06 (v1.19: botonera de estados al derecho — ⏮ anterior a la izquierda · ⏭ siguiente a la derecha)
 //              2026-11-05 (v1.18: el panel de entradas MIDI ya no muestra las consolas (Akai, SMC, JP-Mini):
 //              lo que tocás ahí lo cuenta la caja "lo último que tocaste". Sólo instrumentos, clock y estados)
@@ -30,7 +33,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'v1.20'
+  const VERSION = 'v1.21'
 
   // ya cargado: sólo volvemos a poner los paneles en pantalla
   if (GP.tools && GP.tools._version === VERSION) {
@@ -543,6 +546,58 @@
     el._gpFuente.connect(busEnsayo)
   }
   const hayAudioEnsayo = () => !!audioEl
+  // v1.21: sonando = cargado y en play (un audio cargado de una prueba y parado no cuenta)
+  const sonandoEnsayo = () => !!audioEl && !audioEl.paused && !audioEl.ended
+
+  // v1.21: cartel grande arriba (sólo en esta ventana: la de salida muestra sólo el lienzo)
+  const cartel = (texto, color = '#c00', ms = 8000) => {
+    let el = document.getElementById('gpCartelRec')
+    if (!el) {
+      el = document.createElement('div')
+      el.id = 'gpCartelRec'
+      el.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;' +
+        'padding:10px 18px;font:bold 18px monospace;color:#fff;border-radius:6px;pointer-events:none'
+      document.body.appendChild(el)
+    }
+    el.style.background = color
+    el.textContent = texto
+    el.style.display = ''
+    clearTimeout(el._t)
+    el._t = setTimeout(() => { el.style.display = 'none' }, ms)
+  }
+
+  // v1.21: mira el nivel del audio que se graba durante 4 s; si es silencio total, avisa
+  const vigilarSonido = (stream, etiqueta) => {
+    try {
+      const ctx = contexto()
+      const an = ctx.createAnalyser()
+      an.fftSize = 2048
+      const src = ctx.createMediaStreamSource(stream)
+      src.connect(an)
+      const buf = new Float32Array(an.fftSize)
+      const t0 = performance.now()
+      let max = 0
+      const mirar = () => {
+        if (estado !== 'grabando') { try { src.disconnect() } catch (_) {} return }
+        an.getFloatTimeDomainData(buf)
+        for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > max) max = v }
+        if (performance.now() - t0 < 4000) { setTimeout(mirar, 100); return }
+        try { src.disconnect() } catch (_) {}
+        if (max < 0.002) {
+          cartel(`⚠ REC: el audio (${etiqueta}) llega en SILENCIO — revisá la entrada`)
+          console.warn(`GP.tools: el audio de la grabación (${etiqueta}) está en silencio. Revisá: ` +
+            'entrada de micrófono de Chrome (candado de la barra de direcciones), Windows → Sonido → Entrada, ' +
+            'y que la placa no esté muteada. Para forzar: GP.tools.init({ audio: "mic" })')
+          if (GP.midi && GP.midi.anotar) GP.midi.anotar(`⚠ audio en silencio (${etiqueta})`, { origen: 'REC' })
+        } else {
+          console.log(`GP.tools: audio OK (${etiqueta}) · pico ${(20 * Math.log10(max)).toFixed(0)} dB`)
+        }
+      }
+      setTimeout(mirar, 100)
+    } catch (err) {
+      console.warn('GP.tools: no pude medir el audio:', err)
+    }
+  }
 
   // mime de video en orden de preferencia (MP4 con H.264 en Chrome; si no, WebM)
   const MIMES_VIDEO = {
@@ -570,7 +625,8 @@
       const esperas = []
 
       // ¿de dónde sale el audio?
-      const modo = cfg.audio === 'auto' ? (hayAudioEnsayo() ? 'ensayo' : 'mic') : cfg.audio
+      // v1.21: 'auto' toma la canción del reproductor sólo si está SONANDO; si no, el micrófono
+      const modo = cfg.audio === 'auto' ? (sonandoEnsayo() ? 'ensayo' : 'mic') : cfg.audio
       const quiereMic = modo === 'mic' || modo === 'ambos'
       const quiereEnsayo = (modo === 'ensayo' || modo === 'ambos') && hayAudioEnsayo()
       if ((modo === 'ensayo' || modo === 'ambos') && !hayAudioEnsayo()) {
@@ -632,6 +688,10 @@
       fechaInicio = new Date()
       setEstado('grabando')
       console.log(`GP.tools: grabando ${partes.join(' + ')}`)
+      // v1.21: de dónde sale el audio, a la vista, y control de que no llegue mudo
+      const fuente = partes.find(p => p === 'mic' || p.startsWith('canción')) || 'sin audio'
+      cartel(`● REC · audio: ${fuente}`, fuente === 'sin audio' ? '#c00' : '#333', 4000)
+      if (pistaAudio) vigilarSonido(pistaAudio, fuente)
     },
 
     detener() {
