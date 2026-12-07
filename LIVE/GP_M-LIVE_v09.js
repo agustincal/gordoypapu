@@ -117,7 +117,7 @@ const CANCIONES = SHOW.map(c => c[0])
 // v09: PRUEBAS (sólo ensayo) — canción → sketch de producción a cargar en vez del de LIVE.
 //   Para volver a LIVE: borrá (o comentá) la línea.
 const PRUEBAS = {
-  '02_Buscando_Placer': 'produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v11.js',
+  '02_Buscando_Placer': 'produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v12.js',
   '01_Fluorescente':    'produccion/01_Fluorescente/sketches/01_Fluorescente_v12.js',   // validada 07/12 (v13 descartada)
   '04_James':           'produccion/04_James/sketches/04_James_v10.js',
 }
