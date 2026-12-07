@@ -7,7 +7,10 @@
 // Depende de: GP_midi (faders, toggles, versiones, mutes, LEDs).
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
-// Actualizado: 2026-12-07 (v1.10: usa el filtro de GP_midi v1.21 (GP.midi.config.ignorar): por el canal de
+// Actualizado: 2026-12-07 (v1.11: PRENDER EN — por canción, la pantalla sigue en negro hasta el estado N:
+//              GP.estados.init({ ..., prenderEn: 2 }) = el estado 1 queda en negro y se prende al entrar el 2.
+//              Sin anotarlo: 1 (se prende con el primer 60, como antes). Suspendido se ve siempre)
+//              2026-12-07 (v1.10: usa el filtro de GP_midi v1.21 (GP.midi.config.ignorar): por el canal de
 //              estados sólo cuentan las notas 60–65; las demás (ej. las 71–81 de Buscando Placer) se ignoran)
 //              2026-12-07 (v1.9: notas del ensayo del 06/12 — códigos de los músicos por el canal de estados:
 //              60 = empezar · 65 = fin. En las canciones con lista de estados (todas hoy):
@@ -119,7 +122,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.10'
+  const VERSION = 'v1.11'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -258,6 +261,7 @@
   const luzSegun = (n, avisar = true) => {
     if (!can) return
     if (n === 0 && can.negro && !mem.suspendido) { if (!luz.apagada) apagar({ tipo: 'negro' }); return }
+    if (n > 0 && n < (can.prenderEn || 1) && !mem.suspendido) { if (!luz.apagada) apagar({ tipo: 'negro' }); return }   // v1.11
     if (n > 0 && can.partes && can.info[n].parte === 'fin') { if (avisar && !mem.suspendido) apagar(can.fin); return }
     prender(n === 0 ? 0 : cfg.encender)
   }
@@ -648,7 +652,8 @@
 
     const cancion = op.cancion ?? (GP.tools && GP.tools.config ? GP.tools.config.cancion : null)
     can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null,
-            negro: op.negroHastaEmpezar ?? cfg.negroHastaEmpezar }   // v1.8
+            negro: op.negroHastaEmpezar ?? cfg.negroHastaEmpezar,    // v1.8
+            prenderEn: Math.max(1, Number(op.prenderEn) || 1) }       // v1.11
     can.fin = { ...cfg.fin, ...(op.fin || {}) }   // v1.9: también en lista (apagón del 65)
     if (partes) {
       can.partes = partes
