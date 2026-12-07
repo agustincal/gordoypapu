@@ -7,7 +7,14 @@
 // Depende de: GP_midi (faders, toggles, versiones, mutes, LEDs).
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
-// Actualizado: 2026-12-03 (v1.8: NEGRO HASTA EMPEZAR — cada canción arranca en negro y se prende
+// Actualizado: 2026-12-07 (v1.9: notas del ensayo del 06/12 — códigos de los músicos por el canal de estados:
+//              60 = empezar · 65 = fin. En las canciones con lista de estados (todas hoy):
+//              · 65 = apagón del final (fundido a negro de 2 s; por canción: GP.estados.init({ ..., fin: {...} }))
+//                y no avanza de estado
+//              · 60 al principio (o después de un 65) = arranca la canción desde el estado 1 y prende la luz
+//              · cualquier otra nota (y el 60 en el medio de la canción) = siguiente estado, como siempre
+//              En modo partes no cambia nada (ya usaba 60 inicio / 65 fin))
+//              2026-12-03 (v1.8: NEGRO HASTA EMPEZAR — cada canción arranca en negro y se prende
 //              con la primera nota del canal de estados (o con 87). En lista y en partes. Volver al
 //              inicio (88, reiniciar, ▶ del ensayo desde el principio) la deja en negro otra vez.
 //              Con los estados suspendidos (Ctrl+Alt+E, para diseñar) se ve siempre.
@@ -110,7 +117,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.8'
+  const VERSION = 'v1.9'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -133,6 +140,8 @@
     volverLuz: 0.3,              // segundos en volver la luz después de un apagón
     negroHastaEmpezar: true,     // v1.8: la canción arranca en negro hasta la 1.ª nota de estados
     encender: 0.3,               // v1.8: segundos del fundido al prender con la 1.ª nota
+    notaEmpezar: 60,             // v1.9: código de los músicos (canal de estados) para empezar la canción
+    notaFin: 65,                 // v1.9: código para el final → apagón (null = sin apagón, avanza como cualquier nota)
   }
 
   const RESERVADAS = new Set(['nombre', 'como', 'fundido'])
@@ -476,6 +485,21 @@
       if (ahora - ultimaNota < cfg.antirrebote) return
       ultimaNota = ahora
       if (can.partes) { porNota(d1); return }   // v1.7: la nota dice la parte
+      // v1.9: 65 = fin (apagón, no avanza)
+      if (cfg.notaFin != null && d1 === cfg.notaFin) {
+        if (mem.suspendido) { console.info(`[GP estados] suspendido · llegó el fin (${d1}): no apago`); return }
+        mem.finLista = true
+        apagar(can.fin)
+        mostrar(`fin (${d1}) · apagón`)
+        return
+      }
+      // v1.9: 60 después de un fin (o con la luz apagada por el fin) = la canción arranca de nuevo
+      if (cfg.notaEmpezar != null && d1 === cfg.notaEmpezar && mem.finLista && !mem.suspendido) {
+        mem.finLista = false
+        mem.sombra = 0
+        entrar(Math.min(1, can.lista.length - 1), { origen: `canal ${cfg.canal} · nota ${d1} (empezar)` })
+        return
+      }
       if (mem.suspendido) {
         // modo diseño: no cambia, pero lleva la cuenta de por dónde va la canción
         mem.sombra = Math.min(mem.sombra + 1, can.lista.length - 1)
@@ -622,10 +646,10 @@
     const cancion = op.cancion ?? (GP.tools && GP.tools.config ? GP.tools.config.cancion : null)
     can = { cancion, controles, claves: [...claves], lista, fundidos, destino, alEntrar: op.alEntrar || null,
             negro: op.negroHastaEmpezar ?? cfg.negroHastaEmpezar }   // v1.8
+    can.fin = { ...cfg.fin, ...(op.fin || {}) }   // v1.9: también en lista (apagón del 65)
     if (partes) {
       can.partes = partes
       can.info = info
-      can.fin = { ...cfg.fin, ...(op.fin || {}) }
       if (Array.isArray(op.orden) && op.orden.length) {
         const malas = op.orden.filter(p => !partes[p])
         if (malas.length) console.warn(`[GP estados] el orden nombra partes que la canción no define: ${[...new Set(malas)].join(', ')}`)
@@ -650,6 +674,7 @@
     // misma canción → seguimos en el mismo estado (reevaluar no vuelve al principio)
     if (mem.cancion !== cancion) {
       mem.cancion = cancion; mem.numero = 0; mem.sombra = 0; mem.suspendido = false
+      mem.finLista = false             // v1.9
       mem.vueltas = {}; mem.pos = -1
       prender(0)                       // canción nueva: si la anterior terminó en apagón, vuelve la luz
     }                                  // (v1.8: entrar() la vuelve a negro si arranca en negro)
@@ -691,6 +716,7 @@
   }
   E.reiniciar = () => {
     mem.sombra = 0; mem.vueltas = {}; mem.pos = -1
+    mem.finLista = false   // v1.9
     prender(0)
     entrar(0, { fundir: false, origen: 'reiniciar' })   // v1.8: si arranca en negro, queda en negro
     return E
@@ -846,6 +872,7 @@
     nombre: { get: () => (objetivo && objetivo.nombre) || '' },
     parte: { get: () => (can && can.partes && can.info[numero] ? can.info[numero].parte : null) },   // v1.7
     apagado: { get: () => luz.apagada },
+    usaPartes: { get: () => !!(can && can.partes) },                 // v1.9 (lo usa la línea de tiempo de GP_tools)
     suspendido: { get: () => mem.suspendido },
     cancionEn: { get: () => mem.sombra },                            // por dónde va la canción
     // control físico → nombre en la canción: { F3: 'brillo', N11: 'strobe', V2: 'forma', M8: 'muteCanal1' }

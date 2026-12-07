@@ -8,7 +8,14 @@
 //       Sketch sin GP_midi: GP.tools.conectarMidi({ alMensaje: (nombre, data) => {...} })
 //       Sketch con GP_midi: GP.midi.alMensaje((nombre, data) => {...})
 //       y en el handler MIDI del sketch:  GP.tools.midi(entrada.name, msg.data)
-// Actualizado: 2026-12-06 (v1.21: audio 'auto' = la canción del reproductor SÓLO si está sonando al apretar REC;
+// Actualizado: 2026-12-07 (v1.22: notas del ensayo del 06/12 —
+//              · al abrir una canción NO se carga solo ningún ensayo (ni audio ni MIDI): el panel sólo lista los
+//                guardados ("a mano · N guardados") y se elige con ◀ ▶. Al cambiar de canción se vacía el
+//                reproductor (no queda el ensayo de la canción anterior)
+//              · aviso de audio en silencio: antes miraba sólo los primeros 4 s y daba falsa alarma si la banda
+//                tardaba en arrancar (Fluorescente del 06/12 tuvo ~6 s de silencio al principio y el resto grabó bien).
+//                Ahora espera hasta 20 s: si en ese tiempo llega sonido, no avisa nada)
+//              2026-12-06 (v1.21: audio 'auto' = la canción del reproductor SÓLO si está sonando al apretar REC;
 //              si no, el micrófono. A los 4 s de grabar revisa que el audio traiga sonido: si llega en silencio,
 //              cartel rojo en pantalla (no sale al proyector) y aviso en consola. Al grabar avisa de dónde sale el audio)
 //              2026-11-06 (v1.20: caja de estados más abajo (no pisa los botones de Hydra) y nombre del estado más grande)
@@ -33,7 +40,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'v1.21'
+  const VERSION = 'v1.22'
 
   // ya cargado: sólo volvemos a poner los paneles en pantalla
   if (GP.tools && GP.tools._version === VERSION) {
@@ -65,14 +72,15 @@
       [/apc|akai_?ensayo/i, /akai.*ensayo|apc.*ensayo/i],
     ],        // nota del Akai que hace grabar / detener+guardar (null = ninguno)
     // ensayos guardados: LIVE/ensayos/<canción>/<canción>_ensayo_<fecha o 0>_midi.json + _audio.webm/.mp3
-    ensayos: { repo: 'agustincal/gordoypapu', rama: 'main', carpeta: 'LIVE/ensayos', auto: true },
+    // auto: true = al abrir la canción lista los ensayos guardados · cargar: false = no carga ninguno solo (v1.22)
+    ensayos: { repo: 'agustincal/gordoypapu', rama: 'main', carpeta: 'LIVE/ensayos', auto: true, cargar: false },
   }
   T.config = cfg
   T.init = (opciones = {}) => {
     Object.assign(cfg, opciones)
     if (cfg.padGrabador != null) T.led.nota = cfg.padGrabador
     console.log(`GP.tools ${VERSION} · canción: ${cfg.cancion}`)
-    if (T.ensayos && cfg.ensayos && cfg.ensayos.auto) T.ensayos.buscar()   // carga el ensayo más nuevo (una vez por canción)
+    if (T.ensayos && cfg.ensayos && cfg.ensayos.auto) T.ensayos.buscar()   // lista los ensayos (una vez por canción); v1.22: no carga ninguno
     return T
   }
 
@@ -566,7 +574,8 @@
     el._t = setTimeout(() => { el.style.display = 'none' }, ms)
   }
 
-  // v1.21: mira el nivel del audio que se graba durante 4 s; si es silencio total, avisa
+  // v1.21: mira el nivel del audio que se graba; si es silencio total, avisa
+  // v1.22: espera hasta 20 s (antes 4 s): la banda puede tardar en arrancar. Con el primer sonido, OK y deja de mirar
   const vigilarSonido = (stream, etiqueta) => {
     try {
       const ctx = contexto()
@@ -581,7 +590,7 @@
         if (estado !== 'grabando') { try { src.disconnect() } catch (_) {} return }
         an.getFloatTimeDomainData(buf)
         for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > max) max = v }
-        if (performance.now() - t0 < 4000) { setTimeout(mirar, 100); return }
+        if (max < 0.002 && performance.now() - t0 < 20000) { setTimeout(mirar, 100); return }
         try { src.disconnect() } catch (_) {}
         if (max < 0.002) {
           cartel(`⚠ REC: el audio (${etiqueta}) llega en SILENCIO — revisá la entrada`)
@@ -848,8 +857,10 @@
     marcas = []
     const anti = (GP.estados && GP.estados.config && GP.estados.config.antirrebote) || 150
     let ultima = -1e9
+    // v1.22: con lista de estados, el 65 (fin) es un apagón, no un estado nuevo: no lleva marca
+    const notaFin = GP.estados && !GP.estados.usaPartes && GP.estados.config ? GP.estados.config.notaFin : null
     for (const [ms, n, b] of msgs) {
-      if (b[2] > 0 && esEstados(n, b[0]) && ms - ultima >= anti) { marcas.push(ms); ultima = ms }
+      if (b[2] > 0 && esEstados(n, b[0]) && b[1] !== notaFin && ms - ultima >= anti) { marcas.push(ms); ultima = ms }
     }
     const durAudio = audioEl && isFinite(audioEl.duration) ? audioEl.duration * 1000 : 0
     total = Math.max(msgs.length ? msgs[msgs.length - 1][0] : 0, durAudio, 1)
@@ -1087,6 +1098,15 @@
     botonAudio.title = 'cargar audio (.webm / .mp3 / .wav) · este ensayo no tiene audio'
     prepararEnsayo()
   }
+  // v1.22: reproductor vacío (sin MIDI ni audio) — al cambiar de canción
+  const vaciarEnsayo = () => {
+    detener(); bucle = null
+    midiEnsayo = null
+    marcar(botonMidi, 'vacio', '')
+    sinAudio()
+    botonAudio.title = 'cargar audio (.webm / .mp3 / .wav)'
+    setEnsayo('')
+  }
 
   botonMidi.querySelector('input').addEventListener('change', (e) => {
     const file = e.target.files[0]
@@ -1131,6 +1151,7 @@
     },
     async buscar(forzar = false) {
       if (!forzar && this.cancion === cfg.cancion) return this.lista   // ya buscado: reevaluar no recarga
+      if (this.cancion !== cfg.cancion) { vaciarEnsayo(); this.i = -1 }   // v1.22: no queda el ensayo de la canción anterior
       this.cancion = cfg.cancion
       this.buscando = true; this.pintar()
       const e = cfg.ensayos
@@ -1151,8 +1172,8 @@
         this.lista = Object.values(por).filter(x => x.midi).sort((a, b) => a.tag === '0' ? -1 : b.tag === '0' ? 1 : a.tag.localeCompare(b.tag))
         this.buscando = false
         console.info(`GP.tools: ${this.lista.length} ensayos en ${e.carpeta}/${cfg.cancion}`)
-        if (this.lista.length) await this.ir(this.lista.length - 1)   // el más nuevo
-        else this.pintar()
+        if (this.lista.length && e.cargar) await this.ir(this.lista.length - 1)   // el más nuevo (sólo con cargar: true)
+        else { this.i = -1; this.pintar() }                                     // v1.22: lista y espera a ◀ ▶
       } catch (err) {
         this.buscando = false
         this.lista = []
