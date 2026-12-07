@@ -7,7 +7,9 @@
 // Depende de: GP_midi (faders, toggles, versiones, mutes, LEDs).
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
-// Actualizado: 2026-12-07 (v1.9: notas del ensayo del 06/12 — códigos de los músicos por el canal de estados:
+// Actualizado: 2026-12-07 (v1.10: usa el filtro de GP_midi v1.21 (GP.midi.config.ignorar): por el canal de
+//              estados sólo cuentan las notas 60–65; las demás (ej. las 71–81 de Buscando Placer) se ignoran)
+//              2026-12-07 (v1.9: notas del ensayo del 06/12 — códigos de los músicos por el canal de estados:
 //              60 = empezar · 65 = fin. En las canciones con lista de estados (todas hoy):
 //              · 65 = apagón del final (fundido a negro de 2 s; por canción: GP.estados.init({ ..., fin: {...} }))
 //                y no avanza de estado
@@ -117,7 +119,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.9'
+  const VERSION = 'v1.10'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -477,6 +479,7 @@
   // ============================================================
   const procesar = (nombre, data) => {
     if (!can) return
+    if (bus.ignorar && bus.ignorar(nombre, data)) return   // v1.10: filtro de GP_midi (notas para otro secuenciador)
     const [st, d1, d2] = data
     if (st >= 0xf0 || (st & 0xf0) !== 0x90 || !(d2 > 0)) return
     const canal = (st & 0x0f) + 1

@@ -5,7 +5,12 @@
 //      ÚNICO dueño de los LEDs del Akai
 // Reemplaza a GP_xx__midibase.js (v0.9). Misma API + LEDs centralizados.
 // No usa hydra-midi.
-// Actualizado: 2026-12-03 (v1.20: el manual propio (GP.midi.manual) vale sólo para la canción que lo puso:
+// Actualizado: 2026-12-07 (v1.21: FILTRO de notas que el DAW manda para otro secuenciador (no son para las
+//              visuales). Lista editable en GP.midi.config.ignorar (canal 1–16 + notas). Esas notas no llegan
+//              a las filas, al sketch, al Akai ni a los estados (GP_estados v1.10 usa el mismo filtro).
+//              Sólo se filtra lo que entra de la banda: el Akai, la SMC y la JP-Mini no se tocan.
+//              El grabador de GP_tools sigue guardando TODO (el ensayo queda crudo); al reproducirlo se filtra igual)
+//              2026-12-03 (v1.20: el manual propio (GP.midi.manual) vale sólo para la canción que lo puso:
 //              al pasar a otra canción vuelve a LIVE/manuales/<canción>.txt)
 //              2026-12-03 (v1.19: GP.midi.mostrar(fila, columnas, ms) — la canción prende pads de una fila como si
 //              sonara una nota (ej. los golpes del clock en la fila 5): activa = se apagan · muteada = verde)
@@ -75,7 +80,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.20'
+  const VERSION = 'v1.21'
 
   if (GP.midi && GP.midi._version === VERSION) return
 
@@ -140,6 +145,18 @@
       pasosVersion: 3,                               // clicks de perilla para pasar de versión / variante
       msFundido: 2000,                               // ⏪ ⏩ mantenidos: ms de pleno a negro
     },
+    // v1.21: notas que manda el DAW para OTRO secuenciador (no son para las visuales) → se ignoran.
+    //   canal: 1–16 (como en el panel) · notas: [lista] · rango: [desde, hasta] · fuera: [desde, hasta] = todo
+    //   lo que NO esté en ese rango · sin notas/rango/fuera = el canal entero.
+    //   Sacado del MIDI del ensayo del 06/12 (⚠ a confirmar con la banda). Para desactivar: ignorar: []
+    ignorar: [
+      { canal: 1,  notas: [60] },          // bajo (25–38): el 60 suelto es de otro secuenciador
+      { canal: 2,  notas: [60] },          // llega casi sólo un 60 suelto
+      { canal: 7,  rango: [0, 11] },       // melodía (48–95): las notas muy graves no son tocadas
+      { canal: 10, rango: [0, 11] },       // arpegio (60–75): ídem
+      { canal: 12 },                       // sólo trae 60/62 sueltos
+      { canal: 16, fuera: [60, 65] },      // estados: sólo cuentan 60–65 (en Buscando Placer entraron 71–81)
+    ],
   }
   // estado de las otras consolas (se llena al conectar)
   const consolas = { smcLuces: [], smcEnviado: {}, perillas: {}, vistas: new Set(), fundidoTimer: null }
@@ -937,7 +954,27 @@
   }
 
   // todo lo que entra por el bus pasa por acá
+  // v1.21: ¿es una nota del DAW para otro secuenciador? (sólo lo que entra de la banda, no las consolas)
+  const esDeConsola = n => cfg.akai.test(n) || cfg.consolas.smc.test(n) || cfg.consolas.jp.test(n) || cfg.consolas.ignorar.test(n)
+  const ignorarNota = (nombre, data) => {
+    if (!cfg.ignorar || !cfg.ignorar.length || !data || data[0] >= 0xf0) return false
+    const tipo = data[0] & 0xf0
+    if (tipo !== 0x90 && tipo !== 0x80) return false          // sólo notas (on y off, así no quedan colgadas)
+    if (esDeConsola(nombre)) return false
+    const canal = (data[0] & 0x0f) + 1, nota = data[1]
+    for (const r of cfg.ignorar) {
+      if (r.canal !== canal) continue
+      if (r.notas) { if (r.notas.includes(nota)) return true; continue }
+      if (r.rango) { if (nota >= r.rango[0] && nota <= r.rango[1]) return true; continue }
+      if (r.fuera) { if (nota < r.fuera[0] || nota > r.fuera[1]) return true; continue }
+      return true                                              // el canal entero
+    }
+    return false
+  }
+  bus.ignorar = ignorarNota   // lo usan GP_estados (estados) y GP_tools (marcas de la línea de tiempo)
+
   const recibir = (nombre, data) => {
+    if (ignorarNota(nombre, data)) return   // v1.21
     const consola = consolaDe(nombre)
     if (!consola) { procesar(nombre, data); return }
     if (consola === 'ignorar') return

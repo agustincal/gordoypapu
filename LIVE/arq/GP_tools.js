@@ -8,7 +8,9 @@
 //       Sketch sin GP_midi: GP.tools.conectarMidi({ alMensaje: (nombre, data) => {...} })
 //       Sketch con GP_midi: GP.midi.alMensaje((nombre, data) => {...})
 //       y en el handler MIDI del sketch:  GP.tools.midi(entrada.name, msg.data)
-// Actualizado: 2026-12-07 (v1.22: notas del ensayo del 06/12 —
+// Actualizado: 2026-12-07 (v1.23: las marcas de estados de la línea de tiempo usan el filtro de GP_midi v1.21
+//              (no marcan las notas del DAW para otro secuenciador). El grabador sigue guardando todo)
+//              2026-12-07 (v1.22: notas del ensayo del 06/12 —
 //              · al abrir una canción NO se carga solo ningún ensayo (ni audio ni MIDI): el panel sólo lista los
 //                guardados ("a mano · N guardados") y se elige con ◀ ▶. Al cambiar de canción se vacía el
 //                reproductor (no queda el ensayo de la canción anterior)
@@ -40,7 +42,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'v1.22'
+  const VERSION = 'v1.23'
 
   // ya cargado: sólo volvemos a poner los paneles en pantalla
   if (GP.tools && GP.tools._version === VERSION) {
@@ -860,6 +862,7 @@
     // v1.22: con lista de estados, el 65 (fin) es un apagón, no un estado nuevo: no lleva marca
     const notaFin = GP.estados && !GP.estados.usaPartes && GP.estados.config ? GP.estados.config.notaFin : null
     for (const [ms, n, b] of msgs) {
+      if (bus.ignorar && bus.ignorar(n, b)) continue   // v1.23: notas del DAW para otro secuenciador
       if (b[2] > 0 && esEstados(n, b[0]) && b[1] !== notaFin && ms - ultima >= anti) { marcas.push(ms); ultima = ms }
     }
     const durAudio = audioEl && isFinite(audioEl.duration) ? audioEl.duration * 1000 : 0
