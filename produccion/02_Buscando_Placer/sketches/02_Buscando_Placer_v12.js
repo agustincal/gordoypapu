@@ -221,9 +221,9 @@ const BASE_CANALES = { muteCanal1: false, muteCanal10: true, muteCanal2: true, m
 //         mala señal se toca a mano · un estado que repite a otro copia su color.
 // ============================================================
 const ESTADOS_CANCION = [
-  /*  1 */ { nombre: 'arranque simple',               pixelado: 0, malaSenal: 0.10, siguenRitmo: true },
-  /*  2 */ { nombre: 'sigue simple, crece un poco',   marco: 0.28, zoom: 0.90, colorBase: 0.08, siguenRitmo: true },
-  /*  3 */ { nombre: 'simple, crece más',             marco: 0.36, zoom: 0.08, colorBase: 0.15 },
+  /*  1 */ { nombre: 'NEGRO',               pixelado: 0, malaSenal: 0.10, siguenRitmo: true },
+  /*  2 */ { nombre: 'COMIENZO SUAVE',   marco: 0.28, zoom: 0.90, colorBase: 0.08, siguenRitmo: true },
+  /*  3 */ { nombre: 'FEEDBACK',  pixelado: 0, feedback: 0.46, verMalaSenal: 1, verAparicion: 2, negros: 1, colorBase: 0.08 },
   /*  4 */ { nombre: 'repite el 3',                   como: 3 },
   /*  5 */ { nombre: 'cambio fuerte',                 jitter: 0.60, pixelado: 0.10, marco: 0.55, tinte: 0.40, iman: 0.30, zoom: 0.65, usaBarrido: true, colorBase: 0.40 },
   /*  6 */ { nombre: 'se calma',                      jitter: 0.10, marco: 0.45, tinte: 0.15, iman: 0.10, zoom: 0.10, colorBase: 0.45 },
@@ -251,9 +251,7 @@ const ESTADOS_CANCION = [
 const ESTADOS_PRUEBA = [
   /* 1 */ { nombre: '1 · intro: ventanas que se abren', jitter: 0.31, pixelado: 0, marco: 0.29, verJitter: 1, verMalaSenal: 1, verAparicion: 2, siguenRitmo: true },
   /* 2 */ { nombre: '2 · se va con F8 maximo ultimo dos', marco: 0.30, malaSenal: 0.25, feedback: 0.01, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
-  /* 3 */ { nombre: '3 · teclado: tirón de glitch + bloques (F2 V2) + canales (F4 V3) + saltos (F5 V1) + negros', muteCanal2: false,
-            marco: 0.45, jitter: 0.2, pixelado: 0.35, verPixelado: 1, tinte: 0.4, verTinte: 2, colorBase: 0.20,
-            malaSenal: 0.2, verMalaSenal: 0, negros: 2 },
+  /* 3 */ { nombre: 'FEEDBACK',  pixelado: 0, feedback: 0.46, verMalaSenal: 1, verAparicion: 2, negros: 1, colorBase: 0.08 },
   /* 4 */ { nombre: '4 · notas largas: color + mosaico (F3 V2) + sandin (F8 V3) + aparición tele (F6 V3)', muteCanal9: false,
             marco: 0.5, verMarco: 1, zoom: 0.2, verAparicion: 2, feedback: 0.4, verFeedback: 2, colorBase: 0.40, fundido: 1,
             negros: 1 },
