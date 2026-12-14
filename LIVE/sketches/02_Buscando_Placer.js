@@ -1,5 +1,6 @@
 // ============================================================
 // 02_Buscando_Placer.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
+// 14/12/2026 (ORDEN FINAL: los medios se mudaron a LIVE/medios/02_Buscando_Placer/ — sólo cambió la ruta, nada más)
 // Copiado a LIVE el 08/12/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v13.js (v13, validada 07/12)
 //   (la anterior de LIVE quedó en LIVE/sketches/trash/02_Buscando_Placer_v08.js)
 // 09/12/2026: validada en PANTALLA VERTICAL (prueba produccion v16). El sketch no cambia: el cambio está en el
@@ -109,8 +110,8 @@ const MODO_FUENTE = 'imagen'   // 'imagen' | 'video'  (v08: vuelve a imágenes)
 
 // del mismo lugar que el código: 'main' = lo último · hash = ese commit
 const ASSETS = GP_SHA === 'main'
-  ? 'https://raw.githubusercontent.com/agustincal/gordoypapu/main/produccion/02_Buscando_Placer/assets/'
-  : `https://cdn.jsdelivr.net/gh/agustincal/gordoypapu@${GP_SHA}/produccion/02_Buscando_Placer/assets/`
+  ? 'https://raw.githubusercontent.com/agustincal/gordoypapu/main/LIVE/medios/02_Buscando_Placer/'
+  : `https://cdn.jsdelivr.net/gh/agustincal/gordoypapu@${GP_SHA}/LIVE/medios/02_Buscando_Placer/`
 
 const IMAGENES_01 = ['01', '02', '03', '04', '05', '06'].map(n => `${ASSETS}sequence01/${n}.jpg`)
 
@@ -118,7 +119,8 @@ const IMAGENES_01 = ['01', '02', '03', '04', '05', '06'].map(n => `${ASSETS}sequ
 const IMAGENES_02 = Array.from({ length: 30 }, (_, i) => `${ASSETS}sequence02/${String(i + 1).padStart(2, '0')}.jpg`)
 
 // v12: sequence03: 33 JPG numerados 01-33 (lado máx. 1024) en produccion/.../assets/sequence03
-const IMAGENES_03 = Array.from({ length: 33 }, (_, i) => `${ASSETS}sequence03/${String(i + 1).padStart(2, '0')}.jpg`)
+const IMAGENES_03 = Array.from({ length: 33 }, (_, i) => `${ASSETS}${String(i + 1).padStart(2, '0')}.jpg`)
+// 14/12: en LIVE/medios sólo están las 33 de sequence03 (las 01, 02 y los videos quedaron en el backup)
 const IMAGENES = IMAGENES_03   // ← v12 · IMAGENES_02 = la de antes · IMAGENES_01 = la primera
 // los 61 videos de assets/videos01 (la carpeta general del repo, no la de produccion, que tiene 20)
 const VIDEOS_CARPETA = ASSETS.replace('produccion/02_Buscando_Placer/assets/', 'assets/videos01/')

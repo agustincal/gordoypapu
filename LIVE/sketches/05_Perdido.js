@@ -1,5 +1,6 @@
 // ============================================================
 // 05_Perdido.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — la del show del 10/12/2026)
+// 14/12/2026 (ORDEN FINAL: los medios se mudaron a LIVE/medios/05_Perdido/ — sólo cambió la ruta, nada más)
 // Copiado a LIVE el 14/12/2026 desde produccion/05_Perdido/sketches/05_Perdido_v09.js (v09, propuesta F, sin cambios)
 //   (la anterior de LIVE quedó en LIVE/sketches/trash/05_Perdido_v05.js)
 // Canción: 05_Perdido (Gordo y Papu)
@@ -70,10 +71,10 @@ V.init({
   // ---- videos: hasta 4 (SHIFT + 82..85 los elige; los estados también, con video: 'nombre') ----
   //   optimizados para Hydra (sin audio, 720p o menos, 30 fps): los originales siguen en assets/globitos/
   videos: [
-    archivo('produccion/05_Perdido/assets/bolsa.mp4'),      // 1 · SHIFT+82 · la bolsa que vuela (640×480, 3 min)
-    archivo('produccion/05_Perdido/assets/ropa.mp4'),       // 2 · SHIFT+83 · ropa tendida en los balcones (720p, 24 s)
-    archivo('produccion/05_Perdido/assets/lluvia.mp4'),     // 3 · SHIFT+84 · lluvia, blanco y negro (720p, 10 s)
-    archivo('produccion/05_Perdido/assets/globitos.mp4'),   // 4 · SHIFT+85 · azotea con globitos (vertical, 31 s)
+    archivo('LIVE/medios/05_Perdido/bolsa.mp4'),      // 1 · SHIFT+82 · la bolsa que vuela (640×480, 3 min)
+    archivo('LIVE/medios/05_Perdido/ropa.mp4'),       // 2 · SHIFT+83 · ropa tendida en los balcones (720p, 24 s)
+    archivo('LIVE/medios/05_Perdido/lluvia.mp4'),     // 3 · SHIFT+84 · lluvia, blanco y negro (720p, 10 s)
+    archivo('LIVE/medios/05_Perdido/globitos.mp4'),   // 4 · SHIFT+85 · azotea con globitos (vertical, 31 s)
   ],
   video: 'bolsa',               // por nombre (el archivo sin .mp4); en los estados, siempre por nombre
   encuadre: 'llenar',           // 'llenar' (recorta sin deformar) · 'repetir' (entero, repetido a los costados) · 'estirar'
