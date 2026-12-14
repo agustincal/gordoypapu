@@ -19,7 +19,7 @@ LIVE/
   arq/                 base común (MIDI, estados, ensayo, chequeo, línea de tiempo, 8 bits) + un motor por canción
   sketches/            las 5 canciones, en la versión del show
   medios/              las 33 fotos de Buscando Placer y los 4 videos de Perdido
-  ensayos/             dos por canción: el primero (audio del disco) y el último (09/12)
+  ensayos/             los ensayos grabados de cada canción, del primero (audio del disco) al último (09/12)
   manuales/            un manual de bolsillo por canción (se ve en pantalla con Shift),
                        los manuales de la base MIDI y de los estados, y la bitácora del proyecto
 ```
