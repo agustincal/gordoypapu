@@ -1,7 +1,15 @@
 // ============================================================
-// 01_Fluorescente.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 08/12/2026 desde produccion/01_Fluorescente/sketches/01_Fluorescente_v14.js (v14, validada 07/12)
-//   (la anterior de LIVE quedó en LIVE/sketches/trash/01_Fluorescente_v07.js)
+// 01_Fluorescente.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — la del show del 10/12/2026)
+// Copiado a LIVE el 14/12/2026 desde produccion/01_Fluorescente/sketches/01_Fluorescente_v15.js (v15, sin cambios)
+//   (la anterior de LIVE quedó en LIVE/sketches/trash/01_Fluorescente_v14.js)
+// 10/12/2026 (v15, sobre la de LIVE): MONTAJE NUEVO — después de Fluorescente viene un INTERLUDIO tocado por la banda.
+//   · SIN CIERRE: el 65 ya no apaga la pantalla. Avanza a un ESTADO EXTRA (el 9, "interludio") como cualquier
+//     nota (el master v25 la tiene en SIN_CIERRE). El fundido a negro del final se hace A MANO (FMASTER).
+//   · Estado 9 nuevo, mínimo: bloques grandes casi quietos, sólo el bajo (fila 8) mueve la imagen; arpegio,
+//     melodía y batería callados. Llega con un fundido de 4 s.
+//   · Los estados 9, 10 y 11 de antes (nunca llegaban: la banda manda 8 notas + el 65) pasan a ser 10, 11 y 12:
+//     se llega sólo a mano con 87.
+//   · La batería pregrabada se calla con el 65 (como antes): en el interludio no hay batería.
 // 07/12/2026 (v14 = v12, la validada, + el estado 1 curado en la v13: 'BASE Tranqui (copia)'). La v13 (con el
 //   cambio de dirección descartado) no se usa: los estados se curan acá.
 // 07/12/2026 (v12, sobre v11): N18 = FRENO EN SILENCIO (frenoSilencio), en vivo o por estado.
@@ -224,11 +232,15 @@ const ESTADOS = [
   { nombre: 'nuevo', pixelado: 0, verKaleid: 1, verColorama: 1, deformacion: 1.00, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
   /* 8 · 00:20 · desde inicio */
   { nombre: 'nuevo', pixelado: 1.00, verPixelado: 2, kaleid: 1.00, verKaleid: 1, colorama: 0.32, verColorama: 2, deformacion: 0.99, verDeformacion: 2, muteBajo: true, muteBateria: true },
-  /* 9 · 00:36 · desde 9 · nuevo · (era el 10, cambiado 03/12 23:43) */
+  /* 9 · v15 · INTERLUDIO: entra con el 65 (sin cierre: el fundido a negro va a mano, FMASTER) */
+  { nombre: 'interludio · mínimo', pixelado: 0.05, kaleid: 0, colorama: 0, deformacion: 0, flash: 0, pulso: 0,
+    velocidad: 0.05, frenoSilencio: true, muteBajo: false, muteArpegio: true, muteMelodias: true, muteBateria: true,
+    bandas: false, bandasRespira: false, fundido: 4 },
+  /* 10 · 00:36 · desde 9 · nuevo · (era el 10, cambiado 03/12 23:43) · v15: antes el 9, sólo a mano */
   { nombre: 'nuevo (copia) (copia)', pixelado: 0.53, colorama: 0.68, muteMelodias: false, muteBateria: true },
-  /* 10 · 00:10 · desde inicio · (era el 9 → antes el 7, cambiado 03/12 23:43) */
+  /* 11 · 00:10 · desde inicio · (era el 9 → antes el 7, cambiado 03/12 23:43) · v15: antes el 10, sólo a mano */
   { nombre: 'nuevo', pixelado: 0.99, colorama: 0.02, deformacion: 0.19, verDeformacion: 2, flash: 0.03 },
-  /* 11 · 23:56 · desde 2 · nuevo · (era el 5, cambiado 03/12 23:35) */
+  /* 12 · 23:56 · desde 2 · nuevo · (era el 5, cambiado 03/12 23:35) · v15: antes el 11, sólo a mano */
   { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, kaleid: 0.99, colorama: 0.28, deformacion: 0.99 },
 ]
 
@@ -362,6 +374,7 @@ DISPARO (a mano = lo mismo que el canal)
 
 MUTES   82 bajo · 83 arpegio · 84 melodías · 85 batería del clock (a mano sigue)
 ESTADOS 87 siguiente (arriba) · 88 anterior (abajo) · negro hasta la 1.ª nota del ch 16
+        v15: el 65 NO apaga → estado 9 interludio · el fundido final va a mano (FMASTER)
 OTROS   FMASTER fundido · SHIFT ocultar / manual · REC en pantalla (clic)`)
 
 
