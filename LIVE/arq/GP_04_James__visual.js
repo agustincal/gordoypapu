@@ -1,7 +1,15 @@
 // ============================================================
 // GP_04_James__visual.js  ·  LIVE/arq/
-// Copiado a LIVE el 30/11/2026 desde produccion/04_James/arq/GP_04_James__visual_v05.js
-//   (el anterior de LIVE, v04_1-e, quedó en LIVE/sketches/trash/GP_04_James__visual_v03.js)
+// Copiado a LIVE el 08/12/2026 desde produccion/04_James/arq/GP_04_James__visual_v07.js
+//   (el anterior de LIVE, v05, quedó en LIVE/sketches/trash/GP_04_James__visual_v05.js)
+// 07/12/2026 (v07): SALTO que se nota más —
+//   · llega con DESACELERE y un pequeño rebote (sale rápido, se pasa un poco y se acomoda): saltoRebote
+//   · salta más lejos (salto 2 celdas) y un poco más lento (saltoDur 0.6 negras)
+//   · se ve SIEMPRE: si la partida (N12) está apagada, la puerta se parte en pedazos sólo mientras salta
+//     (sin huecos) y al llegar vuelve a ser entera (saltoParte; false = como antes, sólo con N12)
+// 07/12/2026 (v06): C.golpeModo — 'diferencia' = el golpe (N41, el corte de estado, C.golpe) INVIERTE lo que
+//   hay abajo (donde había blanco queda negro y al revés) · 'suma' = la pantalla entera blanca (como v05).
+//   Se elige al cargar (no en vivo).
 // Canción: 04_James (Gordo y Papu) · Fase 3
 // Rol: motor visual — puertas de luz tocadas por la música. Rectángulos, blanco puro,
 //      pantalla completa. Variantes: partida, tótem, respira y strobo que invierte.
@@ -76,7 +84,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'LIVE-v05'
+  const VERSION = 'LIVE-v07'
 
   if (GP.james && GP.james._version === VERSION) return
   GP.james = { _version: VERSION }
@@ -138,6 +146,7 @@
     // ---- golpe: la pantalla entera ----
     golpeSostiene: 0.25,         // negras que queda toda blanca
     golpeCierra: 1.5,            // negras que tarda el barrido en llevársela
+    golpeModo: 'diferencia',     // v06: 'diferencia' = invierte lo que hay abajo · 'suma' = blanco (como v05)
 
     // ---- variante 1: PARTIDA (N12) ----
     partida: false,              // la puerta viene cortada en pedazos con huecos
@@ -145,8 +154,10 @@
     huecos: 0.4,                 // proporción de pedazos que faltan (0 = ninguno · 0.7 = quedan pocos)
     separa: 0.12,                // negro entre pedazo y pedazo (fracción de celda)
     escalon: 0.25,               // cada pedazo un poco más arriba o más abajo dentro de su franja (0 = parejos)
-    salto: 1,                    // celdas que salta con cada disparo (las pares a la derecha, las impares a la izquierda)
-    saltoDur: 0.35,              // negras que tarda el salto
+    salto: 2,                    // celdas que salta con cada disparo (las pares a la derecha, las impares a la izquierda) · v07: antes 1
+    saltoDur: 0.6,               // negras que tarda el salto · v07: antes 0.35
+    saltoRebote: 1.6,            // v07: cuánto se pasa al llegar y vuelve (0 = frena justo · 1.6 = rebote marcado · 3 = mucho)
+    saltoParte: true,            // v07: sin N12, la puerta se parte sólo mientras salta y vuelve a ser entera al llegar
     deriva: 0.05,                // además se deslizan solos (celdas por negra · 0 = quietos)
 
     // ---- variante 2: TÓTEM (N13) ----
@@ -319,12 +330,22 @@
 
   // partida: cada disparo hace saltar los pedazos de esa franja una celda (con su escalonado).
   // Si llega otro disparo antes de que termine el salto, el nuevo arranca de donde va.
-  const avance = (sl, n) => sl.desde + (sl.hasta - sl.desde) * (C.saltoDur > 0 ? inOut((n - sl.t) / C.saltoDur, C.curva) : 1)
+  // v07: llegada con desacelere y rebote (sale rápido, se pasa un poco y se acomoda)
+  const llegada = (x) => {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const c1 = Math.max(0, C.saltoRebote), c3 = c1 + 1, u = x - 1
+    return 1 + c3 * u * u * u + c1 * u * u
+  }
+  const avance = (sl, n) => sl.desde + (sl.hasta - sl.desde) * (C.saltoDur > 0 ? llegada((n - sl.t) / C.saltoDur) : 1)
+  // v07: ¿alguna franja está saltando ahora? (para partir la puerta sólo mientras salta)
+  const saltandoHasta = () => S.saltoHasta || -1e9
   const saltar = (capa, j, cuando) => {
     const sl = S.saltos[capa][j]
     sl.desde = avance(sl, nb())
     sl.hasta = sl.hasta + 1
     sl.t = cuando
+    S.saltoHasta = Math.max(S.saltoHasta || -1e9, cuando + C.saltoDur)   // v07
   }
   // corrimiento de los pedazos de la franja j (en celdas)
   const corrimiento = (capa, j, n) => {
@@ -424,6 +445,7 @@
     S.g = [Array.from({ length: MAX_FRANJAS }, nuevoGesto), Array.from({ length: MAX_FRANJAS }, nuevoGesto)]
     S.golpe = -1e9; S.reloj = -1
     S.saltos = nuevosSaltos()
+    S.saltoHasta = -1e9   // v07
     S.strobo = { desde: 0, hasta: -1e9, mano: false, manoDesde: 0 }
   }
 
@@ -530,8 +552,9 @@
 
   // partida: valores por franja (los de la capa entera son los mismos para todas)
   const valorCorr = (capa, j) => valor('c' + capa + '_' + j, () => [corrimiento(capa, j, nb())], 0)
-  const pCeldas = () => C.partida ? Math.max(1, C.celdas) : 0
-  const pHuecos = () => clamp01(C.huecos)
+  const saltandoSolo = () => !C.partida && C.saltoParte && nb() < saltandoHasta()   // v07
+  const pCeldas = () => (C.partida || saltandoSolo()) ? Math.max(1, C.celdas) : 0
+  const pHuecos = () => saltandoSolo() ? 0 : clamp01(C.huecos)                      // v07: partida de salto, sin huecos
   const pSepara = () => clamp01(C.separa)
   const pEscalon = () => clamp01(C.escalon)
   const modoEstela = () => (C.verEstela | 0) + (C.respira ? 3 : 0)   // +3: la estela va arriba y abajo
@@ -550,10 +573,12 @@
     }
     return luz
   }
-  const escena = () => capaDe(0)
-    .diff(capaDe(1))                                        // donde se cruzan, se invierte
-    .add(caja(valorGolpe(0), valorGolpe(1), 0, 1, valorGolpe(2), valorGolpe(3), modoGolpe, pasosEstela, 0, 0, 0, 0, 0, 0, 0, -1))
-    .invert(invertida)                                      // strobo: negativo / positivo
+  const escena = () => {
+    const golpe = caja(valorGolpe(0), valorGolpe(1), 0, 1, valorGolpe(2), valorGolpe(3), modoGolpe, pasosEstela, 0, 0, 0, 0, 0, 0, 0, -1)
+    const base = capaDe(0).diff(capaDe(1))                  // donde se cruzan, se invierte
+    return (C.golpeModo === 'suma' ? base.add(golpe) : base.diff(golpe))   // v06: el golpe invierte lo de abajo
+      .invert(invertida)                                    // strobo: negativo / positivo
+  }
 
   const definirCaja = () => setFunction({
     name: 'caja', type: 'src',

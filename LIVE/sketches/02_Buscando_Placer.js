@@ -1,7 +1,30 @@
 // ============================================================
 // 02_Buscando_Placer.js  ·  LIVE/sketches/  (VERSIÓN VALIDADA — única en LIVE; los cambios se hacen en produccion y se copian acá)
-// Copiado a LIVE el 03/12/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v08.js
-//   (la anterior de LIVE, la v07 con videos, quedó en LIVE/sketches/trash/02_Buscando_Placer_v07.js)
+// Copiado a LIVE el 08/12/2026 desde produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v13.js (v13, validada 07/12)
+//   (la anterior de LIVE quedó en LIVE/sketches/trash/02_Buscando_Placer_v08.js)
+// 09/12/2026: validada en PANTALLA VERTICAL (prueba produccion v16). El sketch no cambia: el cambio está en el
+//   motor LIVE/arq/GP_02_Buscando_Placer__visual.js (LIVE-v3.16: recuadros e imágenes sin deformar) y en el
+//   master (GP_M-LIVE_v17: dibuja esta canción en vertical y la gira para la pantalla)
+// 07/12/2026 (v13, sobre v12): UNA SOLA LISTA DE ESTADOS, la que se usa (11). Se borraron ESTADOS_CANCION
+//   (los 13 viejos del análisis de audio, sin usar), ESTADOS_PRUEBA y ESTADOS_CAPTURADOS: sus estados quedaron
+//   escritos uno por uno en ESTADOS, en el mismo orden y con los mismos valores (1–3 capturados, 4–10 los de
+//   prueba, 11 = como el 1). Lo que se edite en ESTADOS es lo que se ve.
+//   La fila 6 dispara SIEMPRE un recuadro nuevo con cada nota (además del eco), en toda la canción. Ya no usa
+//   el pad N38 (queda libre). También se sacó el N48 (disparo automático a tempo).
+// 07/12/2026 (v12, sobre v11): imágenes de SEQUENCE03 (33). Son copias numeradas 01–33 (JPG, lado máx. 1024)
+//   de assets/sequence03, en produccion/02_Buscando_Placer/assets/sequence03 (de qué original sale cada una:
+//   _origen.txt en esa carpeta). Para volver: IMAGENES = IMAGENES_02.
+// 07/12/2026 (v11, sobre v10): 11 estados (la banda manda 11 notas 60): el estado 11 es una copia del 1.
+//   El estado 1 queda en NEGRO: la pantalla se prende al entrar el 2 (prenderEn: 2, GP_estados v1.11).
+// 07/12/2026 (v10, sobre v09): la fila 5 (textura) con giro de color mucho más fuerte (TONOS_5).
+// 07/12/2026 (v09, sobre la de LIVE del 03/12 — con los 3 estados capturados): CANALES según el ensayo del 06/12.
+//   La FILA 6 (eco) pasa del canal 2 (llegó vacío) al CANAL 7 (melodía), rango 74–86 (el 06/12 llegó 76–84).
+//   Sigue muteada de base y la abren los mismos estados (el control se sigue llamando muteCanal2 = M6).
+//   FILA 5 (canal 9, color): giro de color MUCHO más fuerte — cada nota tiene su propio giro grande
+//   (TONOS_5, de 70° a 290°; antes el 60, la nota que más suena, giraba sólo ~10°) y SIGUE LA NOTA LARGA: el color
+//   se mantiene mientras suena la textura y vuelve al original 0.4 s después de soltarla (antes: 1.5 s fijos
+//   después de que empezaba la nota). Sin tocar el motor.
+//   Todo lo demás igual. Se prueba desde el master (PRUEBAS) sin pasar a LIVE.
 // 03/12/2026 (v08, sobre la v07 de LIVE): la fuente vuelve a IMÁGENES (MODO_FUENTE = 'imagen', sequence02).
 //   Los videos siguen disponibles: MODO_FUENTE = 'video'. Todo lo demás igual a la v07.
 // Hecho el 26/11/2026 a partir de LIVE/sketches/02_Buscando_Placer.js (la validada del 04/11).
@@ -94,7 +117,9 @@ const IMAGENES_01 = ['01', '02', '03', '04', '05', '06'].map(n => `${ASSETS}sequ
 // sequence02: 30 JPG numerados 01-30 (lado máx. 1024) en produccion/.../assets/sequence02
 const IMAGENES_02 = Array.from({ length: 30 }, (_, i) => `${ASSETS}sequence02/${String(i + 1).padStart(2, '0')}.jpg`)
 
-const IMAGENES = IMAGENES_02   // ← poné IMAGENES_01 para volver a la secuencia anterior
+// v12: sequence03: 33 JPG numerados 01-33 (lado máx. 1024) en produccion/.../assets/sequence03
+const IMAGENES_03 = Array.from({ length: 33 }, (_, i) => `${ASSETS}sequence03/${String(i + 1).padStart(2, '0')}.jpg`)
+const IMAGENES = IMAGENES_03   // ← v12 · IMAGENES_02 = la de antes · IMAGENES_01 = la primera
 // los 61 videos de assets/videos01 (la carpeta general del repo, no la de produccion, que tiene 20)
 const VIDEOS_CARPETA = ASSETS.replace('produccion/02_Buscando_Placer/assets/', 'assets/videos01/')
 const VIDEOS = Array.from({ length: 61 }, (_, i) => `${VIDEOS_CARPETA}Kim_chi_fied_rice_${String(i + 1).padStart(2, '0')}.mp4`)
@@ -151,7 +176,8 @@ V.init({
   barridoRitmo: 0.8,   // el barrido dura esta fracción del tiempo entre disparos (como mucho barridoDur)
   silencio: 0.6,       // s sin notas = silencio: el feedback (F8) frena…
   caidaSilencio: 1.5,  // …en este tiempo, y vuelve con la próxima nota
-  color9: 0.6,         // cuánto gira el color con el canal 9 / la fila 5
+  color9: 1,           // v09: el giro de cada nota lo da TONOS_5 (abajo); 1 = como está ahí (antes 0.6)
+  color9Suelta: 0.4,   // v09: s después de soltar la nota para volver al color original (antes 1.5)
   micPiso: 0.5,        // el mic no hace nada por debajo de esto
   mostrarMic: true,
 })
@@ -197,74 +223,29 @@ const BASE_CANALES = { muteCanal1: false, muteCanal10: true, muteCanal2: true, m
 
 
 // ============================================================
-// ESTADOS — cada nota del canal 16 pasa al siguiente.
+// ESTADOS — cada nota del canal 16 pasa al siguiente (v13: una sola lista, la que se usa).
 // Cada estado anota sólo lo que cambia respecto de la BASE.
 //   como: N   → arranca del estado N y le cambia lo que anota
 //   fundido   → segundos que tarda en llegar (si no se anota: 0.3)
-// Valores de la v03 (curados 30/9 – 1/10). GP.estados.tabla() los muestra todos.
-// Reglas: pixelado alto sólo en 1-2 momentos · zoom alto sólo en acentos ·
-//         mala señal se toca a mano · un estado que repite a otro copia su color.
+// GP.estados.tabla() los muestra todos. El estado 1 está en negro (prenderEn: 2): se prende con el 2.
 // ============================================================
-const ESTADOS_CANCION = [
-  /*  1 */ { nombre: 'arranque simple',               pixelado: 0, malaSenal: 0.10, siguenRitmo: true },
-  /*  2 */ { nombre: 'sigue simple, crece un poco',   marco: 0.28, zoom: 0.90, colorBase: 0.08, siguenRitmo: true },
-  /*  3 */ { nombre: 'simple, crece más',             marco: 0.36, zoom: 0.08, colorBase: 0.15 },
-  /*  4 */ { nombre: 'repite el 3',                   como: 3 },
-  /*  5 */ { nombre: 'cambio fuerte',                 jitter: 0.60, pixelado: 0.10, marco: 0.55, tinte: 0.40, iman: 0.30, zoom: 0.65, usaBarrido: true, colorBase: 0.40 },
-  /*  6 */ { nombre: 'se calma',                      jitter: 0.10, marco: 0.45, tinte: 0.15, iman: 0.10, zoom: 0.10, colorBase: 0.45 },
-  /*  7 */ { nombre: 'sube la intensidad',            jitter: 0.35, pixelado: 0.10, marco: 0.60, tinte: 0.35, iman: 0.35, zoom: 0.15, usaBarrido: true, colorBase: 0.52 },
-  /*  8 */ { nombre: 'momento mágico',                jitter: 0.75, pixelado: 0.75, marco: 0.65, tinte: 0.45, iman: 0.45, zoom: 0.70, usaBarrido: true, colorBase: 0.60 },
-  /*  9 */ { nombre: 'bajada fuerte',                 jitter: 0.10, marco: 0.35, tinte: 0.15, iman: 0.10, zoom: 0.10, colorBase: 0.68 },
-  /* 10 */ { nombre: 'mínimo, casi apagado',          marco: 0.20, tinte: 0.05, zoom: 0.05, colorBase: 0.75 },
-  /* 11 */ { nombre: 'se siente que viene el pico',   jitter: 0.45, pixelado: 0.10, marco: 0.55, tinte: 0.35, iman: 0.40, zoom: 0.15, usaBarrido: true, colorBase: 0.83 },
-  /* 12 */ { nombre: 'explota al máximo',             jitter: 1.00, pixelado: 0.75, marco: 1.00, tinte: 0.85, iman: 1.00, zoom: 0.80, usaBarrido: true, colorBase: 0.90 },
-  /* 13 */ { nombre: 'cierre',                        jitter: 0.20, marco: 0.50, tinte: 0.30, iman: 0.20, zoom: 0.10, colorBase: 0.97 },
-]
-
-// ============================================================
-// ESTADOS DE PRUEBA — las 7 partes del ensayo de 3:48 (ensayo/ensayo 3/…_toma3m47).
-// Cada parte prueba algunas versiones nuevas. Antes de dar ▶ al reproductor: GP.estados.reiniciar()
-//   parte 1  0:01  bombo solo, el bajo casi no toca
-//   parte 2  0:18  entra el bajo (poco)
-//   parte 3  0:53  bajo completo + teclado (canal 2)
-//   parte 4  1:29  bajo con notas largas + canal 9
-//   parte 5  2:04  bajo completo + canal 9 + teclado (desde 2:20)
-//   parte 6  2:39  bajo completo, el canal 9 se apaga
-//   parte 7  3:14  bajo completo, cierre
-// Versiones: 0 = V1 · 1 = V2 · 2 = V3
-// ============================================================
-const ESTADOS_PRUEBA = [
-  /* 1 */ { nombre: '1 · intro: ventanas que se abren', jitter: 0.31, pixelado: 0, marco: 0.29, verJitter: 1, verMalaSenal: 1, verAparicion: 2, siguenRitmo: true },
-  /* 2 */ { nombre: '2 · se va con F8 maximo ultimo dos', marco: 0.30, malaSenal: 0.25, feedback: 0.01, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
-  /* 3 */ { nombre: '3 · teclado: tirón de glitch + bloques (F2 V2) + canales (F4 V3) + saltos (F5 V1) + negros', muteCanal2: false,
-            marco: 0.45, jitter: 0.2, pixelado: 0.35, verPixelado: 1, tinte: 0.4, verTinte: 2, colorBase: 0.20,
-            malaSenal: 0.2, verMalaSenal: 0, negros: 2 },
-  /* 4 */ { nombre: '4 · notas largas: color + mosaico (F3 V2) + sandin (F8 V3) + aparición tele (F6 V3)', muteCanal9: false,
-            marco: 0.5, verMarco: 1, zoom: 0.2, verAparicion: 2, feedback: 0.4, verFeedback: 2, colorBase: 0.40, fundido: 1,
+const ESTADOS = [
+  /*  1 */ { nombre: '1 · (negro: prenderEn 2)', jitter: 0.37, pixelado: 1, marco: 1, tinte: 0.95, malaSenal: 1, zoom: 0.82, feedback: 0.46, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
+  /*  2 */ { nombre: '2 · capturado 03/12', pixelado: 0, feedback: 0.00, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
+  /*  3 */ { nombre: '3 · taki taki',jitter: 0.18, pixelado: 0, marco: 0.76, iman: 0.07, verJitter: 2, verMalaSenal: 1, verFeedback: 1, verAparicion: 2, negros: 1, colorBase: 0.08 },
+  /*  4 */ { nombre: '4 · pulso', jitter: 0.31, pixelado: 0.67, marco: 0.29, verJitter: 1, verMalaSenal: 1, verAparicion: 2, siguenRitmo: true, apagaFondo: 1 },
+  /*  5 */ { nombre: '5 · barridos', marco: 0.30, zoom: 0.24, iman: 0.18, feedback: 0.01, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, usaBarrido: true, apagaFondo: 2, muteCanal1: true, colorBase: 0.08 },
+  /*  6 */ { nombre: '6 · glitch', jitter: 0.84, marco: 0.30, malaSenal: 0.68, zoom: 0.24, iman: 0.18, feedback: 0.01, verMalaSenal: 2, verFeedback: 2, verAparicion: 2, usaBarrido: true, apagaFondo: 2, negros: 2, colorBase: 0.08 },
+  /*  7 */ { nombre: '7 · notas largas: color + mosaico (F3 V2) + sandin (F8 V3) + aparición tele (F6 V3)', muteCanal9: false,
+            marco: 0.1, verMarco: 1, zoom: 0.2, verAparicion: 2, feedback: 0.0, verFeedback: 1, colorBase: 0.40, fundido: 4,
             negros: 1 },
-  /* 5 */ { nombre: '5 · todo: tirón + color + rasgado (F1 V2) + rueda (F5 V3)', muteCanal2: false, muteCanal9: false,
-            marco: 0.6, jitter: 0.6, verJitter: 1, malaSenal: 0.4, verMalaSenal: 2, tinte: 0.3, iman: 0.5, usaBarrido: true, colorBase: 0.55,
-            negros: 1 },
-  /* 6 */ { nombre: '6 · baja: tono (F4 V2) + poster (F2 V3) + el marco se abre (F6 V2) + apagado + negros',
-            marco: 0.4, jitter: 0.1, tinte: 0.5, verTinte: 1, pixelado: 0.4, verPixelado: 2, verAparicion: 1, colorBase: 0.70,
-            apagaFondo: 2, negros: 3 },
-  /* 7 */ { nombre: '7 · cierre: giro (F8 V2) + pixelado fuerte + saltos (F5 V1) + apagado + negros',
+  /*  8 */ { nombre: '8 · respiro', jitter: 0.60, pixelado: 0.55, marco: 0.59, tinte: 0.30, malaSenal: 0.61, iman: 0.50, feedback: 0.87, verJitter: 1, verMalaSenal: 2, usaBarrido: true, apagaFondo: 1, negros: 1, muteCanal2: false, muteCanal9: false, colorBase: 0.55 },
+  /*  9 */ { nombre: '9 · invierte', jitter: 0.10, pixelado: 0.40, marco: 0.40, tinte: 0.50, verPixelado: 2, verTinte: 1, verAparicion: 1, apagaFondo: 2, negros: 3, colorBase: 0.70 },
+  /* 10 */ { nombre: '10 · cierre: giro (F8 V2) + pixelado fuerte + saltos (F5 V1) + apagado + negros',
             marco: 0.5, tinte: 0.2, malaSenal: 0.15, pixelado: 0.75, feedback: 0.35, verFeedback: 1, colorBase: 0.85,
             apagaFondo: 2, negros: 3 },
+  /* 11 */ { como: 1, nombre: '11 · copia del 1' },
 ]
-
-// ESTADOS CAPTURADOS en el ensayo del 03/12/2026 (Ctrl+Alt+C): van AL PRINCIPIO, antes de los 7 de prueba
-const ESTADOS_CAPTURADOS = [
-  /* 1 · 23:52 · desde 2 · 2 · se va con F8 maximo ultimo dos */
-  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', jitter: 0.37, pixelado: 1, marco: 1, tinte: 0.95, malaSenal: 1, zoom: 0.82, feedback: 0.46, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
-  /* 2 · 23:53 · desde 2 · 2 · se va con F8 maximo ultimo dos */
-  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', pixelado: 0, feedback: 0.46, verMalaSenal: 1, verFeedback: 2, verAparicion: 2, negros: 1, colorBase: 0.08 },
-  /* 3 · 23:55 · desde 2 · 2 · se va con F8 maximo ultimo dos */
-  { nombre: '2 · se va con F8 maximo ultimo dos (copia)', pixelado: 0, malaSenal: 1.00, feedback: 0.01, verAparicion: 2, negros: 3, colorBase: 0.08 },
-]
-
-// orden: 1-3 = los capturados el 03/12 · 4-10 = los 7 de prueba (antes 1-7)
-const ESTADOS = [...ESTADOS_CAPTURADOS, ...ESTADOS_PRUEBA]   // ← ESTADOS_CANCION para volver a los 13 de la canción
 
 
 // ============================================================
@@ -276,9 +257,7 @@ const ESTADOS = [...ESTADOS_CAPTURADOS, ...ESTADOS_PRUEBA]   // ← ESTADOS_CANC
 //            pads de la fila 6 a mano: lo mismo
 //   fila 5 → canal 9 (notas largas): cada nota gira el color de toda la imagen. Mute: botón 85
 //            pads de la fila 5 a mano: cada pad es un color
-//   fila 4 → pads (N48 auto)
-//   N48 (toggle) = disparo automático: un recuadro nuevo a tempo (AUTO.bpm, cada AUTO.cada negras), como la fila 8
-//   N38 (toggle) = la fila 6 además del eco dispara un recuadro nuevo del collage (canal 2 o pads a mano)
+//   fila 6: además del eco, cada nota dispara SIEMPRE un recuadro nuevo del collage (v13; antes con N38, que queda libre)
 //   Filas 8 y 7: cada nota de un canal activo = un recuadro nuevo. Cualquier pad a mano = un recuadro.
 //   Mientras la nota (o el pad) se sostiene, el recuadro se sigue abriendo; al soltar termina según el ritmo
 //   (y si estaba barriendo, cae en su lugar).
@@ -292,18 +271,19 @@ const ESTADOS = [...ESTADOS_CAPTURADOS, ...ESTADOS_PRUEBA]   // ← ESTADOS_CANC
 //   87 / 88 = estado anterior / siguiente (ensayo o emergencia)
 //   89 = grabador (GP_tools) · FMASTER = fundido a negro
 // ============================================================
-GP.midi.buttons({ N11: 'toggle', N13: 'toggle', N18: 4, N28: 4, N38: 'toggle', N48: 'toggle' })
+GP.midi.buttons({ N11: 'toggle', N13: 'toggle', N18: 4, N28: 4 })   // v13: N38 y N48 ya no se usan
 GP.midi.versiones({ F1: 3, F2: 3, F3: 2, F4: 3, F5: 3, F6: 3, F8: 3 })   // igual que V.CUANTAS del motor
 GP.midi.filas({
   8: { canal: 1, rango: [26, 61] },
   7: { canal: 10, pulso: 'vuelta' },
-  6: { canal: 2, rango: [60, 72] },
+  6: { canal: 7, rango: [74, 86] },   // v09: melodía → eco (antes canal 2, 60–72)
   5: { canal: 9, notas: [59, 60, 62, 64, 69, 71] },
 })
 
 // los estados van después de V.init, de los botones y de las filas
 GP.estados.init({
   cancion: '02_Buscando_Placer',
+  prenderEn: 2,                    // v11: el estado 1 en negro, se prende con el 2 (GP_estados v1.11)
   destino: V.C,
   base: BASE_CANALES,
   controles: CONTROLES,
@@ -311,16 +291,28 @@ GP.estados.init({
   alEntrar: () => V.rafaga(),      // cada estado nuevo arranca con una ráfaga de recuadros
 })
 
+// v09: mientras una nota de la fila 5 sigue sonando, el color se sostiene (la última que entró manda)
+const sostenidas5 = window._bpSostenidas5 = window._bpSostenidas5 || new Map()
+sostenidas5.clear()
+// v09: giro de color de cada pad de la fila 5 (1 = vuelta entera · 0.5 = color opuesto).
+//   Notas del canal 9: 59 → pad 1 · 60 → pad 2 · 62 → 3 · 64 → 4 · 69 → 5 · 71 → 6
+const TONOS_5 = [0.5, 0.33, 0.67, 0.2, 0.8, 0.42, 0.58, 0.9]
+const color5 = (columna) => V.color9((TONOS_5[columna] ?? 0.5) * 14)   // el motor hace columna / 7 × 0.5
 GP.midi.alDisparo(({ fila, columna, nota, on, origen }) => {
   if (fila === 6) {                                             // canal 2 o pads de la fila 6: eco
     V.eco(on, origen === 'akai' ? `pad${columna}` : `n${nota}`)
-    // N38: además, un recuadro nuevo del collage (sigue a la nota como la fila 8)
+    // además, siempre un recuadro nuevo del collage (sigue a la nota como la fila 8) — v13: sin N38
     const clave6 = origen === 'akai' ? `pad6.${columna}` : `f6.${nota}`
-    if (on && window.N38) V.disparar(clave6)
+    if (on) V.disparar(clave6)
     else if (!on) V.soltar(clave6)
     return
   }
-  if (fila === 5) { if (on) V.color9(columna); return }         // canal 9 o pads de la fila 5
+  if (fila === 5) {                                             // canal 9 o pads de la fila 5: color
+    const clave5 = origen === 'akai' ? `pad${columna}` : `n${nota}`
+    if (on) { sostenidas5.set(clave5, { columna, t: performance.now() }); color5(columna) }
+    else sostenidas5.delete(clave5)                               // v09: al soltar, vuelve en color9Suelta s
+    return
+  }
   // filas 8 y 7: recuadros. La clave identifica la nota (o el pad) para saber cuándo se suelta
   const clave = origen === 'akai' ? `pad${fila}.${columna}` : `f${fila}.${nota}`
   if (on) V.disparar(clave)
@@ -328,46 +320,26 @@ GP.midi.alDisparo(({ fila, columna, nota, on, origen }) => {
 })
 
 
-// ============================================================
-// N48 — DISPARO AUTOMÁTICO A TEMPO
-//   Prendido: un recuadro nuevo cada AUTO.cada negras a AUTO.bpm, como si tocaran la fila 8.
-//   Cada disparo se "sostiene" AUTO.sostiene del tiempo entre golpes y después se suelta.
-//   Anda aunque los canales estén muteados (es como tocar los pads a mano).
-//   Se cambia en vivo: AUTO.bpm = 120 + Ctrl+Enter (o AUTO.cada = 2 para cada blanca)
-// ============================================================
-const AUTO = window._bpAutoCfg = Object.assign(window._bpAutoCfg || {}, {
-  bpm: 109,        // tempo medido del bombo en el ensayo
-  cada: 1,         // 1 = cada negra · 2 = cada blanca · 0.5 = cada corchea · 4 = cada compás
-  sostiene: 0.5,   // fracción del tiempo entre golpes que dura la "nota"
-})
-if (window._bpAuto) clearTimeout(window._bpAuto)   // al reevaluar no se duplica el reloj
-{
-  let proximo = performance.now()
-  const tic = () => {
-    const ms = 60000 / Math.max(20, AUTO.bpm) * Math.max(0.125, AUTO.cada)
-    const ahora = performance.now()
-    if (ahora - proximo > ms) proximo = ahora          // si se colgó la pestaña, no recupera golpes
-    if (window.N48) {
-      V.disparar('auto')
-      setTimeout(() => V.soltar('auto'), ms * AUTO.sostiene)
-    }
-    proximo += ms
-    window._bpAuto = setTimeout(tic, Math.max(10, proximo - performance.now()))
-  }
-  window._bpAuto = setTimeout(tic, 0)
-}
-// al pasar a otra canción (master v04): se frena el reloj del N48 y se suelta el último recuadro automático
-// (sin master, o con un master viejo, esta línea no hace nada)
-GP.master?.alSalir?.(() => {
-  clearTimeout(window._bpAuto); window._bpAuto = null
-  try { V.soltar('auto') } catch (_) {}
-})
+// v13: sin N48 (el disparo automático a tempo se sacó). Si quedó un reloj de antes, se frena.
+if (window._bpAuto) { clearTimeout(window._bpAuto); window._bpAuto = null }
 
 
 // ============================================================
 // RENDER
 // ============================================================
-update = () => V.update()
+// v09: color de la fila 5 sostenido (ver sostenidas5, arriba)
+update = () => {
+  if (sostenidas5.size) {
+    const ahora = performance.now()
+    let ultima = null
+    for (const [k, v] of sostenidas5) {
+      if (ahora - v.t > 20000) { sostenidas5.delete(k); continue }   // seguridad: si no llegó el note off
+      if (!ultima || v.t > ultima.t) ultima = v
+    }
+    if (ultima) color5(ultima.columna)
+  }
+  V.update()
+}
 
 V.salida(o0, o1)
 render(o1)

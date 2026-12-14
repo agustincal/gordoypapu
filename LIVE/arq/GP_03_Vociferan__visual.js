@@ -1,5 +1,14 @@
 // ============================================================
 // GP_03_Vociferan__visual.js  ·  LIVE/arq/  (VERSIÓN VALIDADA — única en LIVE)
+// Copiado a LIVE el 08/12/2026 desde produccion/03_Vociferan/arq/GP_03_Vociferan__visual_v3.10.js
+//   (la anterior de LIVE, v3.9, quedó en LIVE/sketches/trash/GP_03_Vociferan__visual_v3.9.js)
+// 08/12/2026 (v3.10): STROBE (N11) DEL COLOR DE LA ESCENA: C.flashColor = 'escena' (la familia actual); [1, 0, 0] = el rojo de antes.
+// 08/12/2026 (v3.10): GOLPES DE PALETA (N41–N44) más cortos y mezclados con lo de abajo: al soltar se van en
+//   C.golpeRelease (0.5 s, antes el release de los círculos, 2–2.5 s) y se mezclan según C.golpeMezcla
+//   ('diff' invierte donde pisa · 'suma' · 'encima' = como antes). Cambiar la mezcla recompila (Ctrl+Alt+9).
+// 08/12/2026 (v3.10): F2 / direccion sin tope: 1 = una vuelta (con giroMax 360), 2 = dos, 3 = tres…
+//   Así una animación de estado puede dar varias vueltas: direccion: [0, 2, 18.8]. El fader sigue en 0–1.
+// (base: LIVE/arq/GP_03_Vociferan__visual.js)
 // Copiado a LIVE el 04/11/2026 desde produccion/03_Vociferan/arquitectura/GP_03_Vociferan__visual_v3.js (v3.9)
 // Canción: 03_Vociferan (Gordo y Papu) · Fase 3
 // Rol: motor visual — círculos de luz (la Vociferan de siempre) + escenas de
@@ -72,7 +81,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'LIVE-v3.9'
+  const VERSION = 'LIVE-v3.10'   // b = golpes · c = strobe del color de la escena (cambiar la versión hace que Ctrl+Alt+9 lo recargue)
 
   if (GP.vociferan && GP.vociferan._version === VERSION) return
   GP.vociferan = { _version: VERSION }
@@ -114,6 +123,8 @@
     radioAkai: 0.22,
     entradas: [0.15, 0.35, 0.8],
     golpeDur: 0.4, golpeRadio: 1.3, golpeLuz: 1.8,
+    golpeRelease: 0.5,      // v3.10: segundos que tarda en irse el golpe al soltar el pad (antes usaba el release de los círculos: 2–2.5 s)
+    golpeMezcla: 'diff',    // v3.10: cómo se mezcla con lo de abajo · 'diff' = invierte donde pisa (como la fusión) · 'suma' = suma luz · 'encima' = tapa (como antes)
     fluct: 0.25, fluctVel: 3,
     // vibración del mic: F7 (vibracion) es el volumen de TODO esto junto
     vibracion: 0.5,         // F7 · 0 = nada · 0.5 = normal · 1 = mucho
@@ -142,7 +153,7 @@
     direccion: 0,           // F2 · de dónde entran los círculos
     tamanoMax: 1.15, giroMax: 90,
     strobe: true,
-    flashDur: 0.045, flashColor: [1, 0, 0], flashFuerza: 1,
+    flashDur: 0.045, flashColor: 'escena', flashFuerza: 1,   // v3.10: 'escena' = el color de la familia actual · o [r, g, b] (antes [1, 0, 0], rojo)
 
     // ---- escenas nuevas ----
     cambio: 'bombo',        // voz que pasa a la forma siguiente
@@ -224,7 +235,7 @@
     const k = (k0 - 0.5) / 0.5
     return r + (Math.max(r, C.tamanoMax) - r) * k * k
   }
-  const anguloActual = () => clamp01(C.direccion) * C.giroMax * GRADOS
+  const anguloActual = () => (Number(C.direccion) || 0) * C.giroMax * GRADOS   // v3.10: sin tope (varias vueltas)
   let proximo = 0
 
   const radioDeNota = nota => {
@@ -232,7 +243,7 @@
     return C.radioGrave + (C.radioAgudo - C.radioGrave) * k
   }
   const llegada = s => s.tipo === 'golpe' ? C.golpeDur : s.entrada
-  const inicioCaida = s => Math.max(s.tSuelta, s.t0 + llegada(s)) + C.mantener
+  const inicioCaida = s => Math.max(s.tSuelta, s.t0 + llegada(s)) + (s.tipo === 'golpe' ? 0 : C.mantener)   // v3.10: el golpe se va apenas lo soltás
   const nivel = s => {
     if (!s.activo) return 0
     const subida = clamp01((t() - s.t0) / C.ataque) * s.vel
@@ -243,7 +254,7 @@
       if (t() - t0c > C.escapeDur) s.activo = false
       return s.nivelSuelta
     }
-    const n = s.nivelSuelta * Math.exp(-(t() - t0c) / (C.release / 3))
+    const n = s.nivelSuelta * Math.exp(-(t() - t0c) / ((s.tipo === 'golpe' ? C.golpeRelease : C.release) / 3))   // v3.10
     if (n < 0.005) s.activo = false
     return n
   }
@@ -705,6 +716,7 @@
   // círculos: uno de los dos vecinos de la familia (más una pizca de variación)
   const hueCirculo = () => hueFormas() + (Math.random() < 0.5 ? -1 : 1) * C.vecinos + (Math.random() * 2 - 1) * C.hueVar * 0.5
   const colorFormas = () => hsvARgb(hueFormas(), C.satFormas)
+  const colorFlash = () => Array.isArray(C.flashColor) ? C.flashColor : colorFormas()   // v3.10: strobe del color de la escena
   V.hueFormas = () => hueFormas()
 
   // ---- piezas de la fusión (cada llamada arma una cadena nueva: en Hydra
@@ -771,9 +783,11 @@
       const s = slots[i]
       const es = () => s.activo && s.tipo === 'golpe'
       const r = () => es() ? radioActual(s) : 0
-      const luz = () => es() ? nivel(s) * s.luzMult : 0
+      const luz = () => es() ? Math.min(1, nivel(s) * s.luzMult) : 0
       const forma = () => aro(() => posX(s), () => posY(s), r, bordeUV, 0)
-      img = img.layer(solid(() => s.rgb[0] * luz(), () => s.rgb[1] * luz(), () => s.rgb[2] * luz()).mask(forma()))
+      const capa = solid(() => s.rgb[0] * luz(), () => s.rgb[1] * luz(), () => s.rgb[2] * luz()).mask(forma())
+      // v3.10: se mezcla con lo de abajo (C.golpeMezcla); 'encima' = el telón duro de antes
+      img = C.golpeMezcla === 'encima' ? img.layer(capa) : C.golpeMezcla === 'suma' ? img.add(capa) : img.diff(capa)
     }
     return img
   }
@@ -867,14 +881,14 @@
     const fin = window[C.bufferFinal]
     if (fin && fin !== salidaOut) {
       img
-        .add(solid(() => C.flashColor[0], () => C.flashColor[1], () => C.flashColor[2]), flash)
+        .add(solid(() => colorFlash()[0], () => colorFlash()[1], () => colorFlash()[2]), flash)
         .out(fin)
       src(fin)
         .blend(src(fin).thresh(() => C.umbralByn, 0.0001), () => C.byn ? 1 : 0)
         .out(salidaOut)
     } else {
       img
-        .add(solid(() => C.flashColor[0], () => C.flashColor[1], () => C.flashColor[2]), flash)
+        .add(solid(() => colorFlash()[0], () => colorFlash()[1], () => colorFlash()[2]), flash)
         .out(salidaOut)
     }
     armadaFusion = C.fusion

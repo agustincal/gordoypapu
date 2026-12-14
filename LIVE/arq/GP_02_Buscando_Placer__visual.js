@@ -1,5 +1,17 @@
 // ============================================================
 // GP_02_Buscando_Placer__visual.js  ·  LIVE/arq/  (VERSIÓN VALIDADA — única en LIVE)
+// Copiado a LIVE el 09/12/2026 desde produccion/02_Buscando_Placer/arq/GP_02_Buscando_Placer__visual_v3.16.js
+//   (validada por Agus el 09/12: pantalla vertical, recuadros e imágenes sin deformar)
+// 09/12/2026 (v3.16, sobre v3.15: IMÁGENES SIN DEFORMAR — antes la cuenta suponía que todas las imágenes eran
+//              cuadradas y además el ancho dependía del tamaño al azar de cada recuadro (hasta 25 % aplastadas,
+//              y estiradas con el zoom F6). Ahora cada imagen (o video) se muestra con su forma real, en
+//              horizontal y en vertical. El tamaño sigue siendo el de antes (imgScale × zoom))
+// 09/12/2026 (v3.15, sobre v3.14: en vertical las imágenes salían unas 3 veces más grandes que en horizontal
+//              (aun con F6 en 0): ahora se achican en la misma proporción que los recuadros, así guardan la
+//              misma relación imagen / recuadro que en horizontal. En horizontal no cambia nada)
+// 09/12/2026 (v3.14, sobre LIVE-v3.13: PANTALLA VERTICAL — los recuadros (y los del eco) mantienen la misma
+//              forma que en horizontal aunque el lienzo sea vertical (1080×1920). En horizontal no cambia nada.
+//              Pasó a LIVE como v3.16)
 // Copiado a LIVE el 04/11/2026 desde produccion/02_Buscando_Placer/arq/GP_02_Buscando_Placer__visual.js
 // Canción: 02_Buscando_Placer (Gordo y Papu) · Fase 3 · COPIA DE TRABAJO
 // Rol: motor visual — recuadros con imágenes/videos que se disparan con las
@@ -94,7 +106,7 @@
 ;(function () {
   if (!window.GP) window.GP = {}
   const GP = window.GP
-  const VERSION = 'LIVE-v3.13'
+  const VERSION = 'LIVE-v3.16'
 
   if (GP.buscandoPlacer && GP.buscandoPlacer._version === VERSION) return
   GP.buscandoPlacer = { _version: VERSION }
@@ -102,6 +114,9 @@
 
   const clamp01 = v => Math.max(0, Math.min(1, v))
   const PI = Math.PI
+  // v3.14: corrección de forma para lienzos que no son 16:9 (1 en horizontal 1920×1080; en vertical achica
+  //        el alto de los recuadros para que no salgan estirados)
+  const formaRecuadro = () => (width / height) / (16 / 9)
 
   // ---- valores por defecto (V.init vuelve a estos y aplica la config del sketch) ----
   // Faders: de 0 a 1. Los números de fader son los del sketch v04.
@@ -210,6 +225,16 @@
   // Imágenes / videos
   // ============================================================
   const medios = { urls: [], modo: 'imagen', fuente: null, aspecto: 1, ajuste: 1, precargados: [], activo: null }
+  // v3.16: forma real (ancho / alto) de la imagen o el video que se está mostrando
+  const formaImagen = () => {
+    const el = medios.fuente && medios.fuente.src
+    const w = el && (el.naturalWidth || el.videoWidth), h = el && (el.naturalHeight || el.videoHeight)
+    return w && h ? w / h : 1 / (medios.aspecto || 1)
+  }
+  // v3.16: alto de la imagen = escala × 1080 px "de referencia" (en vertical, proporcional al ancho, como los
+  //        recuadros); ancho = alto × forma real de la imagen. Fracciones del lienzo, para scale(1, ancho, alto)
+  const imgAlto = (esc) => esc * formaRecuadro()
+  const imgAncho = (esc) => imgAlto(esc) * formaImagen() * (height / width) * medios.ajuste
 
   const crearMedio = (url, modo) => {
     if (modo === 'video') {
@@ -615,7 +640,7 @@
 
   const recuadro = (conJitter) => {
     const r = shape(4, 1, 0.001)
-      .scale(() => rect.rw * anchoAparicion(), () => rect.rh * altoAparicion())
+      .scale(() => rect.rw * anchoAparicion(), () => rect.rh * altoAparicion(), formaRecuadro)
       .scrollX(() => rect.rx)
       .scrollY(() => rect.ry)
     return conJitter ? r.modulateScrollX(noise(3, 0.4).pixelate(1, 120), () => C.jitter * 0.5 * segunRitmo()) : r
@@ -649,11 +674,9 @@
     firmaArmada = firma()
 
     // --- 1. el recuadro nuevo sobre el collage (o0) ---
+    // v3.16: tamaño en pantalla (fracción del lienzo) respetando la forma real de la imagen
     let img = src(medios.fuente)
-      .scale(
-        () => rect.imgScale * escalaExtra(),
-        () => (rect.imgScale / ((width / height) / medios.aspecto) * medios.ajuste) * escalaExtra()
-      )
+      .scale(1, () => imgAncho(rect.imgScale * escalaExtra()), () => imgAlto(rect.imgScale * escalaExtra()))
       .scrollX(() => rect.imgX)
       .scrollY(() => rect.imgY)
 
@@ -682,13 +705,13 @@
     // eco del canal 2: una capa por voz — la imagen actual invertida, oscurecida según la repetición,
     // recortada por su recuadro (achicado, corrido y temblando); invisible cuando la voz no destella
     const capaEco = (e) => src(medios.fuente)
-      .scale(() => rect.imgScale, () => rect.imgScale / ((width / height) / medios.aspecto) * medios.ajuste)
+      .scale(1, () => imgAncho(rect.imgScale), () => imgAlto(rect.imgScale))
       .scrollX(() => rect.imgX)
       .scrollY(() => rect.imgY)
       .invert()
       .color(() => e.brillo, () => e.brillo, () => e.brillo)
       .mask(shape(4, 1, 0.001)
-        .scale(() => e.rw * e.esc, () => e.rh * e.esc)
+        .scale(() => e.rw * e.esc, () => e.rh * e.esc, formaRecuadro)
         .scrollX(() => e.rx + e.dx * C.ecoCorre * e.k + e.tx)
         .scrollY(() => e.ry + e.dy * C.ecoCorre * e.k + e.ty))
       .mult(solid(1, 1, 1, 0), () => 1 - e.vis)

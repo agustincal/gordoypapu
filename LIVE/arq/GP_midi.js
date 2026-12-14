@@ -5,7 +5,9 @@
 //      ÚNICO dueño de los LEDs del Akai
 // Reemplaza a GP_xx__midibase.js (v0.9). Misma API + LEDs centralizados.
 // No usa hydra-midi.
-// Actualizado: 2026-12-07 (v1.21: FILTRO de notas que el DAW manda para otro secuenciador (no son para las
+// Actualizado: 2026-12-08 (v1.22: filtro también para las notas 0–11 del canal 1 — llegaba un 0 junto con
+//              el cambio de estado y en Vociferan disparaba un círculo)
+//              2026-12-07 (v1.21: FILTRO de notas que el DAW manda para otro secuenciador (no son para las
 //              visuales). Lista editable en GP.midi.config.ignorar (canal 1–16 + notas). Esas notas no llegan
 //              a las filas, al sketch, al Akai ni a los estados (GP_estados v1.10 usa el mismo filtro).
 //              Sólo se filtra lo que entra de la banda: el Akai, la SMC y la JP-Mini no se tocan.
@@ -80,7 +82,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.21'
+  const VERSION = 'v1.22'
 
   if (GP.midi && GP.midi._version === VERSION) return
 
@@ -151,6 +153,7 @@
     //   Sacado del MIDI del ensayo del 06/12 (⚠ a confirmar con la banda). Para desactivar: ignorar: []
     ignorar: [
       { canal: 1,  notas: [60] },          // bajo (25–38): el 60 suelto es de otro secuenciador
+      { canal: 1,  rango: [0, 11] },       // v1.22: el 0 que llega junto con los cambios de estado (no es tocado)
       { canal: 2,  notas: [60] },          // llega casi sólo un 60 suelto
       { canal: 7,  rango: [0, 11] },       // melodía (48–95): las notas muy graves no son tocadas
       { canal: 10, rango: [0, 11] },       // arpegio (60–75): ídem

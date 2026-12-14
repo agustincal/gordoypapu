@@ -7,7 +7,27 @@
 // Depende de: GP_midi (faders, toggles, versiones, mutes, LEDs).
 //             GP_tools es opcional: si está cargado (ensayo) muestra el
 //             estado arriba a la derecha. En el show no se ve.
-// Actualizado: 2026-12-07 (v1.11: PRENDER EN — por canción, la pantalla sigue en negro hasta el estado N:
+// Actualizado: 2026-12-09 (v1.15: NOTA DE INICIO — config.notaInicio = 61: hasta que llega el 61, nada del canal
+//              de estados cuenta (el DAW manda un 60 solo al arrancar y corría todos los estados un lugar).
+//              61 = estado 1 · 60 = siguiente · 65 = apagón; después del 65 se vuelve a esperar el 61.
+//              Otro 61 en medio de la canción = vuelve al estado 1. null = como antes (el master lo prende
+//              canción por canción). No se usa en modo partes (Fluorescente: 61 = verso).
+//              GP.estados.escucharNotas(id, fn): avisa qué hizo con cada nota del canal de estados (lo usa
+//              GP_chequeo). Nuevos: GP.estados.cancion · .esperandoInicio)
+//              2026-12-08 (v1.14: BOTÓN DE PÁNICO — GP.estados.restablecer() vuelve al estado actual tal como está
+//              escrito: los faders vuelven a mandar el estado (hasta que los muevas), pads/versiones/mutes de los
+//              estados y valores sueltos vuelven a su valor, en config.fundidoRestablecer s (0.5). Las animaciones
+//              del estado siguen por donde iban (no vuelven a empezar). No cambia de estado ni de luz.
+//              Botón rojo ↺ ESTADO del master (en tu pantalla, también en el show) · consola GP.estados.restablecer())
+//              2026-12-08 (v1.13: AZAR — [desde, hasta, segundos, 'azar'] = cada N segundos salta a un valor
+//              al azar entre desde y hasta, durante todo el estado · 'azar suave' = se desliza al valor nuevo
+//              en vez de saltar. Ej: direccion: [0, 1, 0.59, 'azar'] = una dirección nueva en cada negra a 102 BPM)
+//              2026-12-08 (v1.12: ANIMACIONES dentro del estado, para números (faders y valores sueltos):
+//              en vez del valor, [desde, hasta, segundos] u opcional [desde, hasta, segundos, 'suave'].
+//              desde = null → arranca de donde esté. Ej: direccion: [0, 1, 18.8] = una vuelta en el estado.
+//              Si movés el fader, el fader manda (como siempre). Los colores ([r, g, b]) no se confunden:
+//              sólo es animación si la base de ese valor es un número. Sin loops ni ida y vuelta.)
+//              2026-12-07 (v1.11: PRENDER EN — por canción, la pantalla sigue en negro hasta el estado N:
 //              GP.estados.init({ ..., prenderEn: 2 }) = el estado 1 queda en negro y se prende al entrar el 2.
 //              Sin anotarlo: 1 (se prende con el primer 60, como antes). Suspendido se ve siempre)
 //              2026-12-07 (v1.10: usa el filtro de GP_midi v1.21 (GP.midi.config.ignorar): por el canal de
@@ -122,7 +142,7 @@
 ;(function () {
   window.GP = window.GP || {}
   const GP = window.GP
-  const VERSION = 'v1.11'
+  const VERSION = 'v1.15'
 
   if (GP.estados && GP.estados._version === VERSION) return
 
@@ -136,6 +156,7 @@
     botonAnterior: 88,           //   el de abajo retrocede (null = sin botón)
     avisoMs: 500,                // parpadeo de 87/88 al cambiar de estado (0 = sin aviso)
     fundido: 0.3,                // segundos entre estados, si el estado no dice otra cosa
+    fundidoRestablecer: 0.5,     // v1.14: segundos que tarda el botón de pánico en volver al estado
     umbralToque: 3,              // cuánto hay que mover un fader (de 0 a 127) para tomar el control
     mezclaToque: 0.12,           // segundos que tarda en pasar del valor del estado al del fader
     suavizado: 0.04,             // segundos de suavizado del fader físico
@@ -147,6 +168,7 @@
     encender: 0.3,               // v1.8: segundos del fundido al prender con la 1.ª nota
     notaEmpezar: 60,             // v1.9: código de los músicos (canal de estados) para empezar la canción
     notaFin: 65,                 // v1.9: código para el final → apagón (null = sin apagón, avanza como cualquier nota)
+    notaInicio: null,            // v1.15: 61 = la canción empieza recién con el 61 (antes no cuenta nada). null = como antes
   }
 
   const RESERVADAS = new Set(['nombre', 'como', 'fundido'])
@@ -159,6 +181,16 @@
   if (mem.sombra == null) mem.sombra = mem.numero      // en qué estado va la canción (aunque esté suspendido)
   if (!mem.vueltas) mem.vueltas = {}                    // modo partes: cuántas veces llegó cada parte
   if (mem.pos == null) mem.pos = -1                     // modo partes con orden: posición en el orden
+  if (mem.armado == null) mem.armado = false            // v1.15: ya llegó la nota de inicio (61)
+
+  // v1.15: avisos de cada nota del canal de estados (GP_chequeo): { nota, aparato, accion, numero, total, nombre }
+  const oyentesNota = window._gpEstadosOyentes || (window._gpEstadosOyentes = {})
+  const avisarNota = (info) => {
+    for (const id in oyentesNota) {
+      try { oyentesNota[id]({ ...info, numero, total: can ? can.lista.length - 1 : 0, nombre: (objetivo && objetivo.nombre) || '' }) }
+      catch (err) { console.error(`[GP estados] oyente ${id}:`, err) }
+    }
+  }
   const esFuente = nombre => cfg.fuente ? cfg.fuente.test(nombre) : !cfg.akai.test(nombre)
 
   // ============================================================
@@ -277,8 +309,26 @@
   const toque = {}        // fader → { base, tocado, t }
   const fisico = {}       // fader → posición física suavizada (0..1)
   let tCambio = 0, durFundido = 0, fundiendo = false
+  let anim = {}           // v1.12: clave → { a, b, s, suave, t0 } (animaciones del estado actual)
   let ultimoTick = performance.now()
   let ultimaNota = -1e9
+
+  // v1.12: ¿es una animación? [desde|null, hasta, segundos(, 'suave')] sobre un valor que en la base es número
+  const esAnimacion = (k, v) => Array.isArray(v) && (v.length === 3 || v.length === 4) &&
+    (v[0] === null || typeof v[0] === 'number') && typeof v[1] === 'number' && typeof v[2] === 'number' &&
+    (v.length === 3 || typeof v[3] === 'string') && can && typeof can.lista[0][k] === 'number'
+  const valorAnim = (an, ahora) => {
+    if (an.azar) {   // v1.13: cada s segundos, un valor nuevo al azar entre a y b
+      const paso = Math.max(0.02, an.s) * 1000
+      const n = Math.floor((ahora - an.t0) / paso)
+      if (n !== an.n) { an.n = n; an.prev = an.val; an.val = an.a + Math.random() * (an.b - an.a) }
+      if (!an.suave || an.prev == null) return an.val
+      return an.prev + (an.val - an.prev) * suave(clamp01((ahora - an.t0 - n * paso) / paso))
+    }
+    const x = an.s > 0 ? clamp01((ahora - an.t0) / (an.s * 1000)) : 1
+    return an.a + (an.b - an.a) * (an.suave ? suave(x) : x)
+  }
+  const meta = k => (anim[k] ? (anim[k].azar ? anim[k].a : anim[k].b) : objetivo[k])   // a dónde va (para fundidos y discretos)
 
   const escribir = (k, v) => {
     if (v === undefined) return
@@ -300,7 +350,11 @@
 
     for (const k of can.claves) {
       const c = can.controles[k]
-      if (!c) {
+      if (!c && anim[k]) {
+        // v1.12: valor suelto animado: se escribe hasta que termina
+        const an = anim[k]
+        if (!an.fin) { escribir(k, valorAnim(an, ahora)); if (!an.azar && ahora - an.t0 >= an.s * 1000) an.fin = true }
+      } else if (!c) {
         // valores sueltos: sólo se escriben mientras dura el fundido (después
         // quedan quietos, así un ajuste a mano con Ctrl+Enter se respeta)
         if (fundiendo && esFundible(desde[k], objetivo[k])) escribir(k, mezclar(desde[k], objetivo[k], kf))
@@ -309,7 +363,7 @@
         const tk = toque[k]
         if (!tk.tocado && Math.abs(raw - tk.base) > cfg.umbralToque) { tk.tocado = true; tk.t = ahora }
         fisico[k] += (raw / 127 - fisico[k]) * aFisico
-        const curado = mezclar(desde[k], objetivo[k], kf)
+        const curado = anim[k] ? valorAnim(anim[k], ahora) : mezclar(desde[k], objetivo[k], kf)   // v1.12
         const m = tk.tocado ? suave(clamp01((ahora - tk.t) / Math.max(1, cfg.mezclaToque * 1000))) : 0
         escribir(k, typeof curado === 'number' ? curado + (fisico[k] - curado) * m : curado)
       } else {
@@ -382,7 +436,7 @@
     console.info(`[GP estados] ${texto}${origen ? `  (${origen})` : ''}`)
   }
 
-  const entrar = (n, { fundir = true, avisar = true, origen = '', conservar = false } = {}) => {
+  const entrar = (n, { fundir = true, avisar = true, origen = '', conservar = false, fundido = null, mantenerAnim = false, sinLuz = false } = {}) => {
     if (!can) return
     const total = can.lista.length - 1
     n = Math.max(0, Math.min(total, n | 0))
@@ -399,8 +453,21 @@
     mem.numero = n
     if (!mem.suspendido) mem.sombra = n
     objetivo = proximo
+    const animAntes = mantenerAnim ? anim : {}   // v1.14: el pánico no reinicia las animaciones
     tCambio = performance.now()
-    durFundido = fundir ? Math.max(0, can.fundidos[n] || 0) : 0
+    // v1.12: animaciones del estado
+    anim = {}
+    for (const k of can.claves) {
+      const v = objetivo[k]
+      if (!esAnimacion(k, v)) continue
+      const ahora = desde[k]
+      const modo = String(v[3] || '')
+      anim[k] = { a: v[0] === null ? (typeof ahora === 'number' ? ahora : can.lista[0][k]) : v[0],
+                  b: v[1], s: Math.max(0, v[2]), suave: /suave/.test(modo), azar: /azar/.test(modo),   // v1.13
+                  t0: tCambio, fin: false, n: null, val: null, prev: null }
+      if (animAntes[k]) { anim[k].a = animAntes[k].a; anim[k].t0 = animAntes[k].t0; anim[k].fin = false }   // v1.14
+    }
+    durFundido = fundido != null ? Math.max(0, fundido) : fundir ? Math.max(0, can.fundidos[n] || 0) : 0   // v1.14: fundido propio
     fundiendo = true
 
     for (const k of can.claves) {
@@ -414,13 +481,15 @@
       } else if (c) {
         // toggles, versiones, mutes: al instante (con su LED). En modo diseño, al
         // reevaluar, quedan como los dejaste en la consola.
-        if (!conservar) aplicarDiscreto(c, objetivo[k])
+        if (!conservar) aplicarDiscreto(c, meta(k))
+      } else if (anim[k]) {
+        // v1.12: lo anima tick()
       } else if (durFundido === 0 || !esFundible(desde[k], objetivo[k])) {
         escribir(k, copia(objetivo[k]))   // lo que no se funde, al instante
       }
     }
     tick()
-    luzSegun(n, avisar)
+    if (!sinLuz) luzSegun(n, avisar)   // v1.14: el pánico no toca la luz (ni prende después del 65)
     mostrar(origen, avisar && n !== anterior)
     if (avisar && can.alEntrar) {
       try { can.alEntrar(objetivo, n, anterior) } catch (err) { console.error('[GP estados] alEntrar:', err) }
@@ -483,21 +552,51 @@
   // ============================================================
   const procesar = (nombre, data) => {
     if (!can) return
-    if (bus.ignorar && bus.ignorar(nombre, data)) return   // v1.10: filtro de GP_midi (notas para otro secuenciador)
     const [st, d1, d2] = data
-    if (st >= 0xf0 || (st & 0xf0) !== 0x90 || !(d2 > 0)) return
-    const canal = (st & 0x0f) + 1
+    const esNota = st < 0xf0 && (st & 0xf0) === 0x90 && d2 > 0
+    const canalDe = esNota ? (st & 0x0f) + 1 : 0
+    if (bus.ignorar && bus.ignorar(nombre, data)) {   // v1.10: filtro de GP_midi (notas para otro secuenciador)
+      if (canalDe === cfg.canal) avisarNota({ nota: d1, aparato: nombre, accion: 'filtrada' })   // v1.15
+      return
+    }
+    if (!esNota) return
+    const canal = canalDe
+    if (canal === cfg.canal && !esFuente(nombre)) avisarNota({ nota: d1, aparato: nombre, accion: 'otra fuente' })   // v1.15
     if (canal === cfg.canal && esFuente(nombre)) {
       const ahora = performance.now()
-      if (ahora - ultimaNota < cfg.antirrebote) return
+      if (ahora - ultimaNota < cfg.antirrebote) { avisarNota({ nota: d1, aparato: nombre, accion: 'doble' }); return }
       ultimaNota = ahora
-      if (can.partes) { porNota(d1); return }   // v1.7: la nota dice la parte
+      if (can.partes) { porNota(d1); avisarNota({ nota: d1, aparato: nombre, accion: 'parte' }); return }   // v1.7: la nota dice la parte
+      // v1.15: nota de inicio (61). Antes de que llegue, nada cuenta
+      if (cfg.notaInicio != null) {
+        if (d1 === cfg.notaInicio) {
+          mem.armado = true
+          mem.finLista = false
+          if (mem.suspendido) {
+            mem.sombra = Math.min(1, can.lista.length - 1)
+            cartel(textoEstado())
+            avisarNota({ nota: d1, aparato: nombre, accion: 'empieza (suspendido)' })
+            return
+          }
+          mem.sombra = 0
+          entrar(Math.min(1, can.lista.length - 1), { origen: `canal ${cfg.canal} · nota ${d1} (empieza)` })
+          avisarNota({ nota: d1, aparato: nombre, accion: 'empieza' })
+          return
+        }
+        if (!mem.armado) {
+          console.info(`[GP estados] nota ${d1} ignorada: esperando el ${cfg.notaInicio}`)
+          avisarNota({ nota: d1, aparato: nombre, accion: 'antes del inicio' })
+          return
+        }
+      }
       // v1.9: 65 = fin (apagón, no avanza)
       if (cfg.notaFin != null && d1 === cfg.notaFin) {
-        if (mem.suspendido) { console.info(`[GP estados] suspendido · llegó el fin (${d1}): no apago`); return }
+        if (mem.suspendido) { console.info(`[GP estados] suspendido · llegó el fin (${d1}): no apago`); avisarNota({ nota: d1, aparato: nombre, accion: 'fin (suspendido)' }); return }
         mem.finLista = true
+        if (cfg.notaInicio != null) mem.armado = false   // v1.15: después del fin se vuelve a esperar el 61
         apagar(can.fin)
         mostrar(`fin (${d1}) · apagón`)
+        avisarNota({ nota: d1, aparato: nombre, accion: 'fin' })
         return
       }
       // v1.9: 60 después de un fin (o con la luz apagada por el fin) = la canción arranca de nuevo
@@ -505,6 +604,7 @@
         mem.finLista = false
         mem.sombra = 0
         entrar(Math.min(1, can.lista.length - 1), { origen: `canal ${cfg.canal} · nota ${d1} (empezar)` })
+        avisarNota({ nota: d1, aparato: nombre, accion: 'empieza' })
         return
       }
       if (mem.suspendido) {
@@ -512,9 +612,12 @@
         mem.sombra = Math.min(mem.sombra + 1, can.lista.length - 1)
         cartel(textoEstado())
         console.info(`[GP estados] suspendido · la canción pasó al ${mem.sombra}  (GP.estados.alcanzar() para ir)`)
+        avisarNota({ nota: d1, aparato: nombre, accion: 'siguiente (suspendido)' })
         return
       }
+      const antes = numero
       E.siguiente(`canal ${cfg.canal}`)
+      avisarNota({ nota: d1, aparato: nombre, accion: numero === antes ? 'sin más estados' : 'siguiente' })
       return
     }
     if (canal === 1 && cfg.akai.test(nombre)) {
@@ -683,6 +786,7 @@
     if (mem.cancion !== cancion) {
       mem.cancion = cancion; mem.numero = 0; mem.sombra = 0; mem.suspendido = false
       mem.finLista = false             // v1.9
+      mem.armado = false               // v1.15
       mem.vueltas = {}; mem.pos = -1
       prender(0)                       // canción nueva: si la anterior terminó en apagón, vuelve la luz
     }                                  // (v1.8: entrar() la vuelve a negro si arranca en negro)
@@ -722,9 +826,18 @@
     entrar(n, { origen: 'código' })
     return E
   }
+  // v1.14: botón de pánico — vuelve al estado actual tal como está escrito (deshace lo que tocaste a mano)
+  E.restablecer = () => {
+    if (!can) return E
+    entrar(numero, { origen: 'pánico ↺', avisar: false, fundido: cfg.fundidoRestablecer, mantenerAnim: true, sinLuz: true })
+    console.info(`[GP estados] ↺ restablecido: ${textoEstado()}`)
+    return E
+  }
+
   E.reiniciar = () => {
     mem.sombra = 0; mem.vueltas = {}; mem.pos = -1
     mem.finLista = false   // v1.9
+    mem.armado = false     // v1.15
     prender(0)
     entrar(0, { fundir: false, origen: 'reiniciar' })   // v1.8: si arranca en negro, queda en negro
     return E
@@ -837,6 +950,9 @@
     return E
   }
 
+  // v1.15: avisos de lo que pasó con cada nota del canal de estados. fn = null lo saca
+  E.escucharNotas = (id, fn) => { if (fn) oyentesNota[id] = fn; else delete oyentesNota[id]; return E }
+
   // ¿este aparato y canal (1..16) son los de los estados? (lo usa el panel de GP_tools)
   E.esCanalEstados = (nombre, canal) => canal === cfg.canal && esFuente(nombre)
 
@@ -882,6 +998,8 @@
     apagado: { get: () => luz.apagada },
     usaPartes: { get: () => !!(can && can.partes) },                 // v1.9 (lo usa la línea de tiempo de GP_tools)
     suspendido: { get: () => mem.suspendido },
+    cancion: { get: () => (can ? can.cancion : null) },                                        // v1.15
+    esperandoInicio: { get: () => !!(can && !can.partes && cfg.notaInicio != null && !mem.armado) },   // v1.15
     cancionEn: { get: () => mem.sombra },                            // por dónde va la canción
     // control físico → nombre en la canción: { F3: 'brillo', N11: 'strobe', V2: 'forma', M8: 'muteCanal1' }
     nombres: { get: () => {

@@ -208,7 +208,7 @@ const MODO = 'lista'
 // ============================================================
 const ESTADOS = [
   /* 1 · 23:40 · desde 2 · nuevo */
-  { nombre: 'BASE Tranqui', pixelado: 0.0, verKaleid: 1 },
+  { nombre: 'BASE Tranqui (copia)', pixelado: 0.00, frenoSilencio: false, muteBajo: true, muteArpegio: true, muteBateria: true },
   /* 2 · 23:34 · desde inicio */
   { nombre: 'nuevo', pixelado: 0 },
   /* 3 · 23:53 · desde 2 · nuevo */
@@ -216,7 +216,7 @@ const ESTADOS = [
   /* 4 · 23:54 · desde 2 · nuevo */
   { nombre: 'nuevo (copia)', pixelado: 0.44, verPixelado: 2, colorama: 0.18, deformacion: 0.99 },
   /* 5 · 00:36 · desde 9 · nuevo · (era el 11, cambiado 03/12 23:35) */
-  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBajo: true, muteBateria: true, bandasRespira: true },
+  { nombre: 'nuevo (copia)', pixelado: 0.99, verPixelado: 2, verKaleid: 1, verColorama: 1, verDeformacion: 1, muteBateria: true, bandasRespira: true },
   /* 6 · 23:59 · desde 1 · nuevo */
   { nombre: 'nuevo (copia)', pixelado: 0 },
   /* 7 · 00:23 · desde inicio · (era el 9, cambiado 03/12 23:35) */

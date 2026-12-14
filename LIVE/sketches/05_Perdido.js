@@ -154,6 +154,32 @@ const ESTADOS = [
                     cadena: ['-', '-', 'color.colorama@-', '-', '-', 'glitch.vhs@-', 'feedback.tunel@-', 'estela.estela@-'],
                     f3: 0.3, f6: 0.5, f7: 0.8, f8: 0.9, fundido: 4 },
                   //   la cola: túnel y estela larga. El negro final con FMASTER
+  /* 1 · 22:55 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ondas@bajo', '-', '-', '-', '-', '-', '-'], f2: 0.27, f3: 0, f6: 0, f1: 0.67, modo: 'TTTTMTTT', f4: 0.40, f7: 0, f5: 0.60 },
+  /* 2 · 22:55 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ondas@bajo', '-', '-', '-', '-', '-', '-'], f2: 0.27, f3: 0, f6: 0, f1: 0.67, modo: 'TTTTMTTT', f4: 0.40, f7: 0, f5: 0.60 },
+  /* 3 · 22:57 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ondas@bajo', 'contorno.umbral@-', '-', '-', '-', '-', '-'], f2: 0.27, f3: 0.35, f6: 0, f1: 0.67, modo: 'TTTTMTTT', f4: 0.40, f7: 0, f5: 0.60 },
+  /* 4 · 23:00 · desde 4 · vuelve */
+  { nombre: 'vuelve (copia)', video: 'globitos', cadena: ['feedback.deriva@-', 'contorno.bordes@-', 'deforma.lente@-', '-', '-', '-', '-', '-'], f2: 0.20, f3: 0.03, f6: 0, f1: 1.00, modo: 'TTTTMTTT', f4: 0.40, f7: 0.36, f5: 0.60 },
+  /* 5 · 23:02 · desde 4 · vuelve */
+  { nombre: 'vuelve (copia)', video: 'ropa', cadena: ['feedback.deriva@-', 'contorno.bordes@-', 'deforma.lente@-', '-', '-', '-', 'color.poster@-', '-'], f2: 0.20, f3: 0.03, f6: 0, f1: 1, modo: 'TTTTMTTT', f4: 0.40, f7: 0.93, f5: 0.60, f8: 0 },
+  /* 6 · 23:06 · desde 4 · vuelve */
+  { nombre: 'vuelve (copia)', cadena: ['-', 'contorno.recorte@-', 'color.colorama@-', '-', '-', '-', '-', '-'], f2: 0.64, f3: 0.72, f6: 1, f1: 0.20, modo: 'TTTTMTTT', f4: 0.81, f7: 0.96, f5: 1, f8: 0 },
+  /* 7 · 23:08 · desde 6 · sub */
+  { nombre: 'sub (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ruido@bajo', 'color.canales@bajo', 'contorno.contraste@-', 'simetria.cuatro@bateria', 'glitch.rasgado@bateria', 'feedback.sandin@-', '-'], f2: 0.70, f3: 0.60, f6: 0.70, f1: 0.46, modo: 'TTTTMTTT', f4: 0.40, f7: 0.60, f5: 0.60 },
+  /* 8 · 23:08 · desde 6 · sub */
+  { nombre: 'sub (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ruido@bajo', '-', 'contorno.umbral@-', 'contorno.umbral@-', 'glitch.rasgado@bateria', 'feedback.sandin@-', '-'], f2: 0.70, f3: 0.60, f6: 0.70, f1: 0.46, modo: 'TTTTMTTT', f4: 0.40, f7: 0.60, f5: 0.60 },
+  /* 9 · 23:09 · desde 6 · sub */
+  { nombre: 'sub (copia)', video: 'globitos', cadena: ['estela.movimiento@-', 'deforma.ruido@bajo', '-', 'contorno.umbral@-', 'contorno.umbral@-', 'estela.estela@-', 'feedback.sandin@-', '-'], f2: 0.70, f3: 0.60, f6: 0.70, f1: 0.46, modo: 'TTTTMTTT', f4: 0.40, f7: 0.60 },
+  /* 10 · 23:12 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'lluvia', cadena: ['desplaza.franjas@bateria', '-', 'estela.luz@-', 'color.colorama@-', '-', '-', '-', '-'], f2: 0.80, f3: 0.40, f6: 0, f1: 1.00, modo: 'TTTTMTTT', f4: 0.66, f7: 0, f5: 0.60 },
+  /* 11 · 23:12 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'lluvia', cadena: ['desplaza.franjas@bateria', '-', 'estela.luz@-', 'color.colorama@-', 'deforma.ondas@-', '-', '-', '-'], f2: 0.80, f3: 0.40, f6: 0, f1: 1, modo: 'TTTTMTTT', f4: 0.66, f7: 0, f5: 0.46 },
+  /* 12 · 23:13 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', video: 'lluvia', cadena: ['desplaza.franjas@bateria', '-', 'estela.luz@-', 'color.colorama@-', 'deforma.remolino@-', 'contorno.recorte@-', '-', '-'], f2: 0.80, f3: 0.40, f6: 0.78, f1: 1, modo: 'TTTTMTTT', f4: 0.66, f7: 0, f5: 0.46 },
+  /* 13 · 23:55 · desde 2 · entra el bombo */
+  { nombre: 'entra el bombo (copia)', cadena: ['contorno.umbral@-', 'contorno.recorte@-', 'color.colorama@-', '-', '-', '-', '-', '-'], f2: 0.39, f3: 0.46, f6: 0, f1: 0.35, modo: 'TTTTMTTT', f4: 0.29, f7: 0, f5: 0.60 },
 ]
 
 

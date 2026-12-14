@@ -100,6 +100,9 @@ const MODO_SHOW = window.GP_MODO_SHOW === true || /[?&]show\b/.test(location.sea
 // false = show (no se carga GP_tools)
 const CON_TOOLS = !MODO_SHOW
 
+// 08/12: línea de tiempo de los estados en tu pantalla (GP_linea), sólo en el show. true = también en ensayo
+const LINEA = MODO_SHOW
+
 // true = el medidor de rendimiento arranca solo (Ctrl+Alt+M lo apaga y baja rendimiento_<fecha>.json y .csv)
 const MEDIR_RENDIMIENTO = !MODO_SHOW
 
@@ -117,9 +120,7 @@ const CANCIONES = SHOW.map(c => c[0])
 // v09: PRUEBAS (sólo ensayo) — canción → sketch de producción a cargar en vez del de LIVE.
 //   Para volver a LIVE: borrá (o comentá) la línea.
 const PRUEBAS = {
-  '02_Buscando_Placer': 'produccion/02_Buscando_Placer/sketches/02_Buscando_Placer_v13.js',
-  '01_Fluorescente':    'produccion/01_Fluorescente/sketches/01_Fluorescente_v12.js',   // validada 07/12 (v13 descartada)
-  '04_James':           'produccion/04_James/sketches/04_James_v10.js',
+  // 08/12/2026: vacía — Buscando v13, Fluorescente v14, James v10 y Vociferan v11 pasaron a LIVE
 }
 //   En vivo, sin reabrir: GP.master.pruebas['02_Buscando_Placer'] = 'produccion/…/…_v11.js' y Ctrl+Alt+9
 const NOMBRES = SHOW.map(c => c[1])
@@ -171,6 +172,7 @@ await cargarGP('LIVE/arq/GP_estados.js')
 if (CON_TOOLS) await cargarGP('LIVE/arq/GP_tools.js')
 if (MEDIR_RENDIMIENTO) await cargarGP('LIVE/arq/GP_rendimiento.js')
 await GP.midi.start()
+if (LINEA) await cargarGP('LIVE/arq/GP_linea.js')   // 08/12: línea de tiempo de los estados (sólo show)
 if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
 
 
@@ -315,7 +317,31 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
   boton.onclick = (e) => { e.currentTarget.blur(); M.siguienteShow() }
   // se oculta con el Shift (98) junto con las demás cajas
   const ocu = window._gpOcultar || (window._gpOcultar = { visible: true, bins: false, oyentes: {} })
-  ocu.oyentes.master = (vis) => { boton.style.visibility = vis ? '' : 'hidden' }
+  // ---- 08/12: botón rojo ↺ ESTADO (pánico): vuelve al estado actual tal como está escrito (GP_estados v1.14) ----
+  let panico = document.getElementById('gp-master-panico')
+  if (!panico) {
+    panico = document.createElement('button')
+    panico.id = 'gp-master-panico'
+    document.body.appendChild(panico)
+  }
+  Object.assign(panico.style, {
+    position: 'fixed', top: '12px', right: '12px', zIndex: 10001,   // arriba a la derecha (lejos de SIGUIENTE)
+    padding: '10px 18px', borderRadius: '6px', border: '2px solid #ff2a2a',
+    font: '700 15px monospace', color: '#fff', background: 'rgba(200,0,0,.85)', cursor: 'pointer',
+  })
+  panico.textContent = '↺ ESTADO'
+  panico.title = 'pánico: vuelve al estado actual tal como está escrito (deshace lo que tocaste a mano)'
+  panico.onclick = (e) => {
+    e.currentTarget.blur()
+    if (!(GP.estados && GP.estados.restablecer)) { avisar('↺ necesita GP_estados v1.14 (recargá el master)', 'error', true); return }
+    GP.estados.restablecer()
+    panico.style.background = '#fff'; panico.style.color = '#c00'
+    setTimeout(() => { panico.style.background = 'rgba(200,0,0,.85)'; panico.style.color = '#fff' }, 150)
+  }
+  ocu.oyentes.master = (vis) => {
+    boton.style.visibility = vis ? '' : 'hidden'
+    panico.style.visibility = vis ? '' : 'hidden'
+  }
 
   // ---- lo que anotan las canciones para apagar al irse ----
   M.alSalir = (fn) => { if (typeof fn === 'function') M._alSalir.push(fn); return M }
@@ -382,6 +408,7 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
       avisar('■ negro')
       visible()                   // limpio = negro; el lienzo queda listo para la próxima
       M._anterior = null
+      if (GP.linea) GP.linea.cancion(null)
       M.cargando = false
       pintarBoton()
       return M
@@ -411,6 +438,7 @@ if (RESOLUCION) setResolution(RESOLUCION[0], RESOLUCION[1])
       M.limpiar()
     }
     M._anterior = nombre
+    if (GP.linea) GP.linea.cancion(nombre)   // 08/12: la línea de tiempo arranca esperando el primer 60
     // corte seco: si la canción arranca en negro (GP_estados v1.8) queda en negro hasta su 1.ª nota de estados
     if (!(GP.estados && GP.estados.apagado)) visible()
     else avisar(`■ ${n} · ${nombre} · en negro hasta la 1.ª nota de estados (o 87)`)

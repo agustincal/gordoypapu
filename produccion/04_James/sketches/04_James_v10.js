@@ -176,6 +176,7 @@ const CONTROLES = {
   atarPuerta: 'N46',  // v10: la puerta lo dispara una voz
   atarSalto:  'N47',  // v10: el salto lo dispara una voz
   atarStrobo: 'N48',  // v10: el strobo lo dispara una voz
+  muteBajo:   'M8',   // 07/12: mute de la fila 8 (bajo) — true = muteada
 }
 
 
@@ -187,35 +188,27 @@ const CONTROLES = {
 // Franjas: 0 = 1 · 1/7 = 2 · 3/7 = 4 · 5/7 = 6 · 6/7 = 7 · 1 = 8
 // ============================================================
 const ESTADOS = [
-  /*  1 · 0:03 */ { nombre: 'arranca',        disparo: 'bajo', franjas: 0, estela: 0.4 },
+  /*  1 · 0:03 */ { nombre: 'arranca',        disparo: 'bajo', franjas: 0, estela: 0.4, muteBajo: true },   // 07/12: fila 8 muteada
                   //   una sola puerta, la pantalla entera: abre con cada nota del bajo y queda abierta mientras suena
-  /*  2 · 0:10 */ { nombre: 'arranca',        disparo: 'bajo', franjas: 0, estela: 0.4 },
+  /*  2 · 0:10 */ { nombre: 'arranca',        disparo: 'bajo', franjas: 0, estela: 0.4, muteBajo: false },   // 07/12: entra la fila 8
                   //   4 franjas escalonadas; la caja cruza en sentido contrario
   /*  3 · 0:33 */ { nombre: 'teclado',        disparo: 'bajo', porAltura: true, franjas: 1, verFranjas: 2, cruce: 'bombo' },
   /*  4 · 0:47 */ { nombre: 'desparejas',     disparo: 'bajo', franjas: 4, verFranjas: 1, verEstela: 1, cruce: 'caja' },
                   //   cada nota del bajo prende su franja (31 abajo … 38 arriba); el bombo cruza
-  /*  5 · 1:02 */ { nombre: 'bombo',          disparo: 'bombo', duracion: 0.2, franjas: 6 / 7, verGesto: 1, cruce: 'bajo' },
+  /*  5 · 1:02 */ { nombre: 'bombo',          disparo: 'bombo', duracion: 0.2, franjas: 6 / 7, verGesto: 3, cruce: 'bajo' },
                   //   el bombo toca puertas cortas (ida y vuelta); el bajo cruza largo
-  /*  6 · 1:23 */ { nombre: 'cruzado',        disparo: 'bajo', verGesto: 2, franjas: 3 / 7, estela: 0.6,
+  /*  6 · 1:23 */ { nombre: 'cruzado',        disparo: 'bajo', verGesto: 2, franjas: 3 / 7, estela: 0.6, verEstela: 2,
                     partida: true, celdas: 6, huecos: 0.3, escalon: 0 },
                   //   las dos capas en pedazos que se corren en sentidos contrarios
-  /*  7 · 1:37 */ { nombre: 'caja agujas',    disparo: 'caja', duracion: 0.15, franjas: 1, verFranjas: 1, verEstela: 2, cruce: 'bajo' },
-  /*  8 · 1:59 */ { nombre: 'respira',        disparo: 'bajo', franjas: 2 / 7, duracion: 1, estela: 0.8, respira: true },
+  /*  7 · 1:37 */ { nombre: 'caja agujas (copia) (copia)', franjas: 1, duracion: 0.15, verFranjas: 1, verEstela: 2, pixeles: 0.12, muteBajo: true, disparo: 'caja', cruce: 'bajo',muteBateria: true  },
+  /*  8 · 1:59 */ { nombre: 'respira (copia)', franjas: 1.00, estela: 0.80, duracion: 1, pixeles: 0.20, porAltura: true, respira: true, disparo: 'bajo', muteBateria: true },
                   //   sin bombo: tres líneas a todo el ancho que se llenan con el bajo y vuelven a ser línea
   /*  9 · 2:18 */ { nombre: 'pico',           disparo: 'bajo', duracion: 0.25, franjas: 1, verFranjas: 2, verGesto: 2, repite: 0.5,
-                    stroboAlEntrar: 2, golpeAlCambiar: false },
+                    stroboAlEntrar: 2, golpeAlCambiar: false, pixeles: 0.1 },   // 07/12: F4 (8 bits) en 0.1
                   //   el bajo suena casi todo el tiempo: persiana cruzada que late en corcheas.
                   //   La entrada se marca con 2 negras de strobo que invierte (en vez del golpe)
-  /* 10 · 2:52 */ { nombre: 'quiebre',        disparo: 'melodia', franjas: 1, verFranjas: 2, duracion: 0.6, estela: 0.5, totem: true },
-                  //   tótem: cada nota de la melodía levanta una pila de 8 barras en su lugar (grave a la izquierda)
-  /* 11 · 3:10 */ { nombre: 'quiebre 2',      disparo: 'melodia', franjas: 5 / 7, verEstela: 1, cruce: 'bajo',
-                    totem: true, dentado: 0.8, duracion: 0.7 },
+  /* 10 · 2:52 */ { nombre: 'quiebre 2 (copia)', franjas: 0.71, duracion: 0.70, verEstela: 2, pixeles: 0.18, totem: true, disparo: 'melodia', cruce: 'bajo', muteBateria: true, dentado: 0.80 },
                   //   tótems de la melodía y del bajo; donde se pisan, se invierten
-  /* 12 · 3:24 */ { nombre: 'caja',           disparo: 'caja', duracion: 0.1, franjas: 1, verFranjas: 1, verEstela: 2, cruce: 'melodia',
-                    partida: true, celdas: 14, huecos: 0.55, escalon: 0.4 },
-                  //   la caja abre pedazos chicos que saltan con cada golpe
-  /* 13 · 3:38 */ { nombre: 'final',          disparo: 'bajo', franjas: 0, duracion: 1, estela: 1, fundido: 4, respira: true },
-                  //   una sola línea en el medio de la pantalla que respira con el bajo
 ]
 
 
